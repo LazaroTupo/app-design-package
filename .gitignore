@@ -1,0 +1,26 @@
+
+AGENT.md
+CLAUDE.md
+.agent-mem/
+.agents/
+.brainsync/
+.cursor/
+
+# Auto-generated agent rules (personalized per developer)
+.brainsync/agent-rules.md
+
+# Auto-generated AI agent exclusions
+.cursorrules
+.clineRules
+.agent/
+.windsurfrules
+.gemini/
+.cline/
+skills/
+
+inputs/
+outputs/
+
+.vscode/
+
+node_modules/

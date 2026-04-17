@@ -1,0 +1,11 @@
+{
+  "dpi": 300,
+  "maxWidthCm": 57,
+  "gapCm": 1,
+  "maxSizeBytes": 204000000,
+  "inputFolder": "inputs",
+  "outputFolder": "outputs",
+  "headerHeightCm": 5,
+  "downscaleStep": 0.05,
+  "clasificacion": "Provincia"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "design-pipeline",
+  "version": "1.0.0",
+  "description": "Pipeline for processing PSDs to TIF.",
+  "main": "pipeline.js",
+  "type": "module",
+  "scripts": {
+    "start": "node pipeline.js"
+  },
+  "dependencies": {
+    "ag-psd": "^30.1.1",
+    "canvas": "^3.2.3",
+    "sharp": "^0.34.5"
+  }
+}
