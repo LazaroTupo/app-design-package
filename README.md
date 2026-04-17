@@ -71,3 +71,49 @@ El archivo `config.json` gobierna las variables del universo tridimensional. Si 
   ...
 }
 ```
+
+---
+
+## 🛠️ Guía de Desarrollo y Compilación
+
+### Requisitos previos
+- [Node.js](https://nodejs.org/) v18 o superior
+- Windows x64
+
+### 1. Instalar dependencias
+```bash
+npm install
+```
+
+### 2. Correr en modo desarrollo (interfaz Electron en vivo)
+```bash
+npm run gui
+```
+Abre la interfaz gráfica directamente desde el código fuente. Ideal para probar cambios al vuelo sin necesidad de compilar.
+
+### 3. Compilar el ejecutable distribuible (.exe portable)
+```bash
+npx electron-packager . MotorEmpaquetador --platform=win32 --arch=x64 --out=Release --ignore="^/(dist|MotorBeta|Empaquetador_|App_Final|Desktop_ASAR_Edition|Distribucion_ASAR|Release|inputs|outputs|test|\.git)" --overwrite
+```
+El ejecutable final quedará en:
+```
+Release/MotorEmpaquetador-win32-x64/MotorEmpaquetador.exe
+```
+
+### 4. Distribuir a otras computadoras
+1. Comprimir **toda** la carpeta `Release/MotorEmpaquetador-win32-x64/` en un ZIP
+2. Enviar ese ZIP por USB o red interna
+3. La otra persona extrae el ZIP y ejecuta `MotorEmpaquetador.exe` — no requiere instalar Node.js ni nada adicional
+
+> **Primera vez:** al abrir el programa se pedirá seleccionar las rutas de entrada y salida. Las rutas quedan guardadas automáticamente en `%AppData%\MotorEmpaquetador\config.json` de cada usuario para sesiones futuras.
+
+### 5. Cambiar el motor activo (V3 ↔ V4)
+Editar únicamente la línea de importación en `adapter.js`:
+```js
+// Pipeline V3 — mosaico global (todos los clientes en una lona compartida):
+import { run as algorithmRun } from './pipeline_v3.js';
+
+// Pipeline V4 — un TIF independiente por cliente:
+import { run as algorithmRun } from './pipeline_v4.js';
+```
+No se requiere ningún otro cambio en el resto del sistema.

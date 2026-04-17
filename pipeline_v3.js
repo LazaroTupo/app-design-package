@@ -1,9 +1,13 @@
 import fs from 'fs';
 import path from 'path';
-import { readPsd, initializeCanvas } from 'ag-psd';
+import { createRequire } from 'module';
 import { createCanvas } from '@napi-rs/canvas';
 import sharp from 'sharp';
 import { fileURLToPath } from 'url';
+import { app } from 'electron';
+
+const require = createRequire(import.meta.url);
+const { readPsd, initializeCanvas } = require('ag-psd');
 
 // Activamos el canvas de sistema de Node (permite renderizado de textos y vectores en RAM de alta calidad)
 initializeCanvas(createCanvas);
@@ -247,7 +251,8 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
 }
 
 export async function run() {
-    config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+    const configPath = path.join(app.getPath('userData'), 'config.json');
+    config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     maxW_px = cmToPx(config.maxWidthCm);
     gap_px = cmToPx(1.0);
     clientOffset_px = cmToPx(1.0);

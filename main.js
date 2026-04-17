@@ -42,7 +42,25 @@ function createWindow() {
     mainWindow.setMenuBarVisibility(false);
 }
 
+// Utilitario para el canal de configuración segura en APPDATA
+function getUserConfigPath() {
+    return path.join(app.getPath('userData'), 'config.json');
+}
+
+function ensureConfigExists() {
+    const userPath = getUserConfigPath();
+    if (!fs.existsSync(userPath)) {
+        try {
+            const fallback = fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8');
+            fs.writeFileSync(userPath, fallback);
+        } catch(e) {
+            fs.writeFileSync(userPath, JSON.stringify({ inputFolder: './inputs', outputFolder: './outputs', dpi: 72, maxWidthCm: 160 }, null, 2));
+        }
+    }
+}
+
 app.whenReady().then(() => {
+    ensureConfigExists();
     createWindow();
 
     app.on('activate', () => {
@@ -50,8 +68,19 @@ app.whenReady().then(() => {
     });
 });
 
+// Cierre limpio: destruir ventana activa y forzar exit del proceso completo
+// (Evita que Windows bloquee archivos de la carpeta tras cerrar la app)
+app.on('before-quit', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.removeAllListeners('close');
+        mainWindow.destroy();
+    }
+});
+
 app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
+    app.quit();
+    // Forzar la salida del proceso en 500ms por si algun handler interno lo demora
+    setTimeout(() => process.exit(0), 500);
 });
 
 // Canal seguro de ejecución
@@ -67,8 +96,7 @@ ipcMain.handle('run-pipeline', async () => {
 // Canal para leer config actual
 ipcMain.handle('get-config', () => {
     try {
-        const configPath = path.join(__dirname, 'config.json');
-        return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        return JSON.parse(fs.readFileSync(getUserConfigPath(), 'utf8'));
     } catch(e) {
         return { inputFolder: './inputs', outputFolder: './outputs' };
     }
@@ -84,7 +112,7 @@ ipcMain.handle('select-input-file', async () => {
     if (canceled || filePaths.length === 0) return null;
     
     // Guardar automáticamente
-    const configPath = path.join(__dirname, 'config.json');
+    const configPath = getUserConfigPath();
     let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.inputFolder = filePaths[0];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
@@ -101,7 +129,7 @@ ipcMain.handle('select-input-dir', async () => {
     if (canceled || filePaths.length === 0) return null;
     
     // Guardar automáticamente
-    const configPath = path.join(__dirname, 'config.json');
+    const configPath = getUserConfigPath();
     let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.inputFolder = filePaths[0];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
@@ -118,7 +146,7 @@ ipcMain.handle('select-output', async () => {
     if (canceled || filePaths.length === 0) return null;
     
     // Guardar automáticamente
-    const configPath = path.join(__dirname, 'config.json');
+    const configPath = getUserConfigPath();
     let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.outputFolder = filePaths[0];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));

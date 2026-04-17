@@ -1,34 +1,39 @@
-
+# === Agentes y herramientas de IA (generados automáticamente) ===
 AGENT.md
 CLAUDE.md
 .agent-mem/
 .agents/
 .brainsync/
 .cursor/
-
-# Auto-generated agent rules (personalized per developer)
-.brainsync/agent-rules.md
-
-# Auto-generated AI agent exclusions
 .cursorrules
 .clineRules
+.cline/
 .agent/
 .windsurfrules
 .gemini/
-.cline/
 skills/
+.vscode/
 
+# === Dependencias (se regeneran con: npm install) ===
+node_modules/
+
+# === Carpetas de entrada/salida de trabajo ===
 inputs/
 outputs/
+test/
+*.tif
 
+# === Builds compilados (se regeneran con el comando de empaquetado) ===
 dist/
 dist_final/
 dist_produccion/
 MotorBeta/
 Empaquetador_Oficial/
 Empaquetador_Definitivo/
+Empaquetador_Definitivo/
 App_Final/
-
-.vscode/
-
-node_modules/
+Desktop_ASAR_Edition/
+Distribucion_ASAR/
+Release/
+# Auto-generated agent rules (personalized per developer)
+.brainsync/agent-rules.md
