@@ -21,6 +21,14 @@ skills/
 inputs/
 outputs/
 
+dist/
+dist_final/
+dist_produccion/
+MotorBeta/
+Empaquetador_Oficial/
+Empaquetador_Definitivo/
+App_Final/
+
 .vscode/
 
 node_modules/

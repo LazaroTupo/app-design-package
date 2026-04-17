@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipeline de Corte Industrial</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        
+        <header>
+            <div class="logo">🏭</div>
+            <h1>Motor V4 Industrial</h1>
+            <p>Empaquetador de retazos de alta densidad por cliente</p>
+        </header>
+
+        <main>
+            <div class="action-card">
+                <div class="card-content">
+                    <h2>Configuración de Rutas</h2>
+                    <p>Elige tu archivo original o la carpeta entera de trabajo, y la ubicación de destino. Estas rutas se guardarán automáticamente para la próxima vez.</p>
+                    
+                    <div class="path-selector">
+                        <label>Origen de los Diseños (Elige una opción):</label>
+                        <div class="input-group">
+                            <input type="text" id="input-path-display" readonly placeholder="Cargando ruta..." />
+                            <button id="select-input-file-btn" class="secondary-btn" title="Seleccionar un único archivo .psb">📄 Archivo</button>
+                            <button id="select-input-dir-btn" class="secondary-btn" title="Seleccionar una carpeta completa">📁 Carpeta</button>
+                        </div>
+                    </div>
+
+                    <div class="path-selector">
+                        <label>Carpeta de Destino (TIFs):</label>
+                        <div class="input-group">
+                            <input type="text" id="output-path-display" readonly placeholder="Cargando ruta..." />
+                            <button id="select-output-btn" class="secondary-btn">Examinar...</button>
+                        </div>
+                    </div>
+
+                    <button id="run-btn" class="primary-btn mt-4">INICIAR ALGORITMO</button>
+                    <div class="status-indicator" id="status-indicator">
+                        <span class="pulse"></span> Listo para procesar...
+                    </div>
+                </div>
+            </div>
+
+            <div class="console-wrapper">
+                <div class="console-header">
+                    <span>Terminal de Topología</span>
+                    <div class="dots"><i></i><i></i><i></i></div>
+                </div>
+                <div class="console-body" id="console-output">
+                    <!-- Logs simulados aquí -->
+                    <div class="log-entry sys">>> Sistema de Interfaz Activo >></div>
+                </div>
+            </div>
+        </main>
+        
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>

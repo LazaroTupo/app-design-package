@@ -1,19 +1,22 @@
 import fs from 'fs';
 import path from 'path';
 import { readPsd, initializeCanvas } from 'ag-psd';
-import { createCanvas, createImageData } from 'canvas';
+import { createCanvas } from '@napi-rs/canvas';
 import sharp from 'sharp';
+import { fileURLToPath } from 'url';
 
 // Activamos el canvas de sistema de Node (permite renderizado de textos y vectores en RAM de alta calidad)
-initializeCanvas(createCanvas, createImageData);
+initializeCanvas(createCanvas);
 
-const config = JSON.parse(fs.readFileSync('config.json', 'utf8'));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let config = {};
+let maxW_px = 0;
+let gap_px = 0;
+let clientOffset_px = 0;
 
 function cmToPx(cm) { return Math.round(cm * (config.dpi / 2.54)); }
-
-const maxW_px = cmToPx(config.maxWidthCm);
-const gap_px = cmToPx(1.0);        // Espacio entre recortes de una misma prenda (radios compartidos suman 1cm)
-const clientOffset_px = cmToPx(1.0); // Separador extra que interpone la loma para forzar 2cm entre clientes distintos
 
 function estimateMB(width, height) {
     return (width * height * 4.5) / (1024 * 1024); // Overhead estimado predictivo
@@ -243,16 +246,29 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
     console.log(`  [ÉXITO] Lona física guardada: ${finalPath} (${mb} MB)`);
 }
 
-async function run() {
+export async function run() {
+    config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+    maxW_px = cmToPx(config.maxWidthCm);
+    gap_px = cmToPx(1.0);
+    clientOffset_px = cmToPx(1.0);
+
     console.log(`>> Pipeline V3 (Arquitectura Tri-Nivel) Iniciado >>\n`);
     
-    const inDir = path.resolve(config.inputFolder);
+    const inputConfig = path.resolve(config.inputFolder);
+    let inDir, files;
+    
+    if (fs.existsSync(inputConfig) && fs.statSync(inputConfig).isFile()) {
+        inDir = path.dirname(inputConfig);
+        files = [path.basename(inputConfig)];
+    } else {
+        inDir = inputConfig;
+        files = fs.readdirSync(inDir).filter(f => f.toLowerCase().match(/\.ps(b|d)$/));
+    }
+
     const outDir = path.resolve(config.outputFolder);
-    if (!fs.existsSync(inDir)) fs.mkdirSync(inDir);
     if (!fs.existsSync(outDir)) fs.mkdirSync(outDir);
 
-    const psdFiles = fs.readdirSync(inDir).filter(f => f.toLowerCase().match(/\.ps(b|d)$/));
-    if (psdFiles.length === 0) { console.log(`[!] No se encontraron .psd/.psb`); return; }
+    if (files.length === 0) { console.log(`[!] No se encontraron .psd/.psb`); return; }
 
     const globalClients = new Map();
     
@@ -367,4 +383,6 @@ async function run() {
     console.log(`>> Arquitectura de Renderización Completada con Éxito. >>`);
 }
 
-run();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    run();
+}

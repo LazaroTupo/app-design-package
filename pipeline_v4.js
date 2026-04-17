@@ -1,19 +1,22 @@
 import fs from 'fs';
 import path from 'path';
 import { readPsd, initializeCanvas } from 'ag-psd';
-import { createCanvas, createImageData } from 'canvas';
+import { createCanvas } from '@napi-rs/canvas';
 import sharp from 'sharp';
+import { fileURLToPath } from 'url';
 
 // Archivo V4: Un TIF independiente por Cliente usando Inteligencia Tri-Nivel V3
 
-initializeCanvas(createCanvas, createImageData);
+initializeCanvas(createCanvas);
 
-const config = JSON.parse(fs.readFileSync('config.json', 'utf8'));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let config = {};
+let maxW_px = 0;
+let gap_px = 0;
 
 function cmToPx(cm) { return Math.round(cm * (config.dpi / 2.54)); }
-
-const maxW_px = cmToPx(config.maxWidthCm);
-const gap_px = cmToPx(1.0); // Margen radial puro de 1cm total
 
 function scanColorFromCanvas(node) {
     if (!node.canvas) return "#000000";
@@ -159,15 +162,28 @@ function packItems(items) {
     return { placedLocally, localMaxY };
 }
 
-async function run() {
+export async function run() {
+    config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+    maxW_px = cmToPx(config.maxWidthCm);
+    gap_px = cmToPx(1.0);
+
     console.log(`>> Pipeline V4 (Independiente Tri-Nivel) Iniciado >>\n`);
     
-    const inDir = path.resolve(config.inputFolder);
-    const outDir = path.resolve(config.outputFolder);
-    if (!fs.existsSync(inDir)) fs.mkdirSync(inDir);
-    if (!fs.existsSync(outDir)) fs.mkdirSync(outDir);
+    const inputConfig = path.resolve(config.inputFolder);
+    let inDir, psdFiles;
+    
+    if (fs.existsSync(inputConfig) && fs.statSync(inputConfig).isFile()) {
+        inDir = path.dirname(inputConfig);
+        psdFiles = [path.basename(inputConfig)];
+    } else {
+        inDir = inputConfig;
+        if (!fs.existsSync(inDir)) fs.mkdirSync(inDir);
+        psdFiles = fs.readdirSync(inDir).filter(f => f.toLowerCase().match(/\.ps(b|d)$/));
+    }
 
-    const psdFiles = fs.readdirSync(inDir).filter(f => f.toLowerCase().match(/\.ps(b|d)$/));
+    const outDir = path.resolve(config.outputFolder);
+    if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+
     if (psdFiles.length === 0) return;
 
     for (const file of psdFiles) {
@@ -262,4 +278,6 @@ async function run() {
     console.log(`\n>> Algoritmo Finalizado >>`);
 }
 
-run();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    run();
+}
