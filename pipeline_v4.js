@@ -40,15 +40,17 @@ function scanColorFromCanvas(node) {
 
 function generateHeaderItem(clientNumberStr, orderNumberStr, colorCode) {
     const fontSizeCm = 0.8;
-    const combinedStr = `${orderNumberStr}      -      ${clientNumberStr}`;
-    const w = Math.round((combinedStr.length) * cmToPx(0.52));
+    const w = Math.round(maxW_px - (gap_px * 2));
     const h = Math.round(cmToPx(1.0)); 
     
     const headerSvg = `
         <svg width="${w}" height="${h}">
             <rect width="100%" height="100%" fill="none" />
-            <text x="50%" y="50%" font-family="Arial, sans-serif" font-size="${cmToPx(fontSizeCm)}" font-weight="bold" fill="${colorCode}" text-anchor="middle" dominant-baseline="middle" letter-spacing="1">
-                ${combinedStr}
+            <text x="1%" y="50%" font-family="Arial, sans-serif" font-size="${cmToPx(fontSizeCm)}" font-weight="bold" fill="${colorCode}" text-anchor="start" dominant-baseline="middle">
+                ${orderNumberStr}
+            </text>
+            <text x="99%" y="50%" font-family="Arial, sans-serif" font-size="${cmToPx(fontSizeCm)}" font-weight="bold" fill="${colorCode}" text-anchor="end" dominant-baseline="middle">
+                ${clientNumberStr}
             </text>
         </svg>
     `;
@@ -93,8 +95,17 @@ async function mergeGroupNodesToItem(nodes) {
 function packItems(items) {
     let shelves = [];
     let placedLocally = [];
-    let itemPool = [...items].sort((a,b) => (b.width * b.height) - (a.width * a.height));
     let localMaxY = 0;
+    
+    let headerItem = items.find(i => i.name === 'Cabecera');
+    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a,b) => (b.width * b.height) - (a.width * a.height));
+
+    if (headerItem) {
+        let newY = gap_px;
+        shelves.push({ y: newY, height: headerItem.height, usedWidth: headerItem.width + gap_px });
+        placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(gap_px), top: Math.round(newY) });
+        localMaxY = newY + headerItem.height;
+    }
 
     for (const item of itemPool) {
         let placed = false;
@@ -173,11 +184,12 @@ async function run() {
                 if (child.name.trim().toUpperCase() === 'PLANTILLA') continue;
                 
                 const clientId = child.name.trim();
-                let clientCache = { items: [], text: clientId, color: "#3b82f6" }; // Por defecto Azul
+                let clientCache = { items: [], text: clientId, color: "#3b82f6", foundN: false }; // Por defecto Azul
                 
                 for (const level1Node of child.children) {
                     if (!level1Node.children) {
                         if (level1Node.name.trim().toUpperCase() === "N") {
+                            clientCache.foundN = true;
                             if (level1Node.text && level1Node.text.text) clientCache.text = level1Node.text.text.trim();
                             clientCache.color = scanColorFromCanvas(level1Node);
                         }
@@ -200,6 +212,12 @@ async function run() {
                 }
 
                 if (clientCache.items.length === 0) continue;
+
+                if (clientCache.foundN) {
+                    console.log(`     [OK] Capa 'N' Encontrada en '${clientId}' -> Pedido: ${clientCache.text} | Color analizado: ${clientCache.color}`);
+                } else {
+                    console.log(`     [AVISO] Capa 'N' AUSENTE en '${clientId}' -> Se usará fondo Azul automáticamente.`);
+                }
 
                 console.log(`     [·] Procesando TIF Único para Cliente [${clientCache.text}]...`);
                 
