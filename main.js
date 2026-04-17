@@ -102,39 +102,42 @@ ipcMain.handle('get-config', () => {
     }
 });
 
-// Canal para seleccionar Entrada (UN ARCHIVO)
-ipcMain.handle('select-input-file', async () => {
-    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-        title: 'Seleccionar Archivo Específico',
-        properties: ['openFile'],
-        filters: [{ name: 'Photoshop', extensions: ['psb', 'psd'] }]
-    });
-    if (canceled || filePaths.length === 0) return null;
-    
-    // Guardar automáticamente
-    const configPath = getUserConfigPath();
-    let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    cfg.inputFolder = filePaths[0];
-    fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
-    
-    return filePaths[0];
-});
-
-// Canal para seleccionar Entrada (UNA CARPETA ENTETA)
+// Canal para seleccionar entrada por CARPETA (todos los PSB/PSD dentro)
 ipcMain.handle('select-input-dir', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
         title: 'Seleccionar Carpeta de Entrada',
         properties: ['openDirectory']
     });
     if (canceled || filePaths.length === 0) return null;
-    
-    // Guardar automáticamente
+
     const configPath = getUserConfigPath();
     let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.inputFolder = filePaths[0];
+    cfg.inputFiles = [];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
-    
-    return filePaths[0];
+
+    return { isSingleDir: true, folder: filePaths[0], files: [] };
+});
+
+// Canal para seleccionar entrada por ARCHIVOS específicos (uno o múltiples)
+ipcMain.handle('select-input-files', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+        title: 'Seleccionar Archivo(s) de Entrada',
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+            { name: 'Photoshop (PSB, PSD)', extensions: ['psb', 'psd'] },
+            { name: 'Todos los archivos', extensions: ['*'] }
+        ]
+    });
+    if (canceled || filePaths.length === 0) return null;
+
+    const configPath = getUserConfigPath();
+    let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    cfg.inputFolder = path.dirname(filePaths[0]);
+    cfg.inputFiles = filePaths;
+    fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
+
+    return { isSingleDir: false, folder: cfg.inputFolder, files: filePaths };
 });
 
 // Canal para seleccionar Salida (Directorio de Guardado TIF)

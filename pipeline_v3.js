@@ -261,13 +261,21 @@ export async function run() {
     
     const inputConfig = path.resolve(config.inputFolder);
     let inDir, files;
-    
-    if (fs.existsSync(inputConfig) && fs.statSync(inputConfig).isFile()) {
+
+    if (config.inputFiles && config.inputFiles.length > 0) {
+        // Archivos específicos seleccionados por el usuario
+        inDir = path.dirname(config.inputFiles[0]);
+        files = config.inputFiles.map(f => path.basename(f));
+        console.log(`  [MODO] Archivos específicos: ${files.length} archivo(s)`);
+    } else if (fs.existsSync(inputConfig) && fs.statSync(inputConfig).isFile()) {
+        // Retrocompatibilidad: inputFolder apunta a un archivo directo
         inDir = path.dirname(inputConfig);
         files = [path.basename(inputConfig)];
     } else {
+        // Carpeta completa
         inDir = inputConfig;
         files = fs.readdirSync(inDir).filter(f => f.toLowerCase().match(/\.ps(b|d)$/));
+        console.log(`  [MODO] Carpeta completa: ${files.length} archivo(s) encontrados`);
     }
 
     const outDir = path.resolve(config.outputFolder);

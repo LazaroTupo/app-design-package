@@ -3,8 +3,9 @@
   "maxWidthCm": 57,
   "gapCm": 1,
   "maxSizeBytes": 204000000,
-  "inputFolder": "C:\\Users\\Usuario\\Desktop\\Diseño_gráfico\\inputs",
-  "outputFolder": "C:\\Users\\Usuario\\Desktop\\Diseño_gráfico\\test",
+  "inputFolder": "./inputs",
+  "inputFiles": [],
+  "outputFolder": "./outputs",
   "headerHeightCm": 5,
   "downscaleStep": 0.05,
   "clasificacion": "Provincia"

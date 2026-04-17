@@ -24,12 +24,15 @@
                     <p>Elige tu archivo original o la carpeta entera de trabajo, y la ubicación de destino. Estas rutas se guardarán automáticamente para la próxima vez.</p>
                     
                     <div class="path-selector">
-                        <label>Origen de los Diseños (Elige una opción):</label>
+                        <label>Origen de los Diseños:</label>
                         <div class="input-group">
-                            <input type="text" id="input-path-display" readonly placeholder="Cargando ruta..." />
-                            <button id="select-input-file-btn" class="secondary-btn" title="Seleccionar un único archivo .psb">📄 Archivo</button>
-                            <button id="select-input-dir-btn" class="secondary-btn" title="Seleccionar una carpeta completa">📁 Carpeta</button>
+                            <input type="text" id="input-path-display" readonly placeholder="Selecciona archivos o una carpeta..." />
+                            <button id="select-input-dir-btn" class="secondary-btn" title="Elige una carpeta — procesará todos los PSB/PSD que contenga">📁 Carpeta</button>
+                            <button id="select-input-files-btn" class="secondary-btn" title="Elige uno o varios archivos específicos (Ctrl+clic para seleccionar múltiples)">📄 Archivo(s)</button>
                         </div>
+                        <small id="input-hint" style="color:#64748b; font-size:0.75rem; margin-top:4px; display:block">
+                            Sin selección específica → procesará todos los PSB/PSD de la carpeta
+                        </small>
                     </div>
 
                     <div class="path-selector">
