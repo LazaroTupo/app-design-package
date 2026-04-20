@@ -104,14 +104,19 @@ ipcMain.handle('get-config', () => {
 
 // Canal para seleccionar entrada por CARPETA (todos los PSB/PSD dentro)
 ipcMain.handle('select-input-dir', async () => {
+    const configPath = getUserConfigPath();
+    let cfg = { inputFolder: '' };
+    if (fs.existsSync(configPath)) {
+        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+    }
+
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
         title: 'Seleccionar Carpeta de Entrada',
+        defaultPath: fs.existsSync(cfg.inputFolder) ? cfg.inputFolder : undefined,
         properties: ['openDirectory']
     });
     if (canceled || filePaths.length === 0) return null;
 
-    const configPath = getUserConfigPath();
-    let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.inputFolder = filePaths[0];
     cfg.inputFiles = [];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
@@ -121,8 +126,15 @@ ipcMain.handle('select-input-dir', async () => {
 
 // Canal para seleccionar entrada por ARCHIVOS específicos (uno o múltiples)
 ipcMain.handle('select-input-files', async () => {
+    const configPath = getUserConfigPath();
+    let cfg = { inputFolder: '' };
+    if (fs.existsSync(configPath)) {
+        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+    }
+
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
         title: 'Seleccionar Archivo(s) de Entrada',
+        defaultPath: fs.existsSync(cfg.inputFolder) ? cfg.inputFolder : undefined,
         properties: ['openFile', 'multiSelections'],
         filters: [
             { name: 'Photoshop (PSB, PSD)', extensions: ['psb', 'psd'] },
@@ -131,8 +143,6 @@ ipcMain.handle('select-input-files', async () => {
     });
     if (canceled || filePaths.length === 0) return null;
 
-    const configPath = getUserConfigPath();
-    let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.inputFolder = path.dirname(filePaths[0]);
     cfg.inputFiles = filePaths;
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
@@ -142,15 +152,20 @@ ipcMain.handle('select-input-files', async () => {
 
 // Canal para seleccionar Salida (Directorio de Guardado TIF)
 ipcMain.handle('select-output', async () => {
+    const configPath = getUserConfigPath();
+    let cfg = { outputFolder: '' };
+    if (fs.existsSync(configPath)) {
+        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+    }
+
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
         title: 'Seleccionar Carpeta Destino',
+        defaultPath: fs.existsSync(cfg.outputFolder) ? cfg.outputFolder : undefined,
         properties: ['openDirectory']
     });
     if (canceled || filePaths.length === 0) return null;
     
     // Guardar automáticamente
-    const configPath = getUserConfigPath();
-    let cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     cfg.outputFolder = filePaths[0];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
     
