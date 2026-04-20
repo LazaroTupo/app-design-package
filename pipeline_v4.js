@@ -45,23 +45,40 @@ function scanColorFromCanvas(node) {
     return "#000000"; 
 }
 
-function generateHeaderItem(clientNumberStr, orderNumberStr, colorCode) {
-    const fontSizeCm = 0.8;
-    const w = Math.round(maxW_px - (gap_px * 2));
-    const h = Math.round(cmToPx(1.0)); 
-    
+async function generateHeaderItem(clientNumberStr, orderNumberStr, colorCode) {
+    const sourceDpi = config.sourceDpi || 72;
+    const cmToPxSrc = (cm) => Math.round(cm * (sourceDpi / 2.54));
+    const gapSrc = cmToPxSrc(1.0);
+    const w = cmToPxSrc(config.maxWidthCm) - gapSrc * 2;
+    const h = cmToPxSrc(7.0); // 7.0cm de alto para texto de 4.5cm
+    const fontPx = cmToPxSrc(4.5); // 4.5cm de fuente en el resultado final impreso
+
     const headerSvg = `
-        <svg width="${w}" height="${h}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
             <rect width="100%" height="100%" fill="none" />
-            <text x="1%" y="50%" font-family="Arial, sans-serif" font-size="${cmToPx(fontSizeCm)}" font-weight="bold" fill="${colorCode}" text-anchor="start" dominant-baseline="middle">
+            <text x="1%" y="50%" font-family="Arial, sans-serif" font-size="${fontPx}" font-weight="bold" fill="${colorCode}" text-anchor="start" dominant-baseline="middle">
                 ${orderNumberStr}
             </text>
-            <text x="99%" y="50%" font-family="Arial, sans-serif" font-size="${cmToPx(fontSizeCm)}" font-weight="bold" fill="${colorCode}" text-anchor="end" dominant-baseline="middle">
+            <text x="99%" y="50%" font-family="Arial, sans-serif" font-size="${fontPx}" font-weight="bold" fill="${colorCode}" text-anchor="end" dominant-baseline="middle">
                 ${clientNumberStr}
             </text>
         </svg>
     `;
-    return { width: w, height: h, pixelData: Buffer.from(headerSvg), name: 'Cabecera', isSvg: true };
+    const pngBuf = await sharp(Buffer.from(headerSvg)).png().toBuffer();
+    const scaled = await upscaleItem(pngBuf, w, h);
+    return { width: scaled.w, height: scaled.h, pixelData: scaled.buf, name: 'Cabecera', isSvg: false };
+}
+
+// Escalar un buffer de imagen al ratio DPI (fuente 72ppi → destino 300ppi)
+async function upscaleItem(pixelBuff, w, h) {
+    const sourceDpi = config.sourceDpi || 72;
+    const targetDpi = config.dpi || 300;
+    if (sourceDpi === targetDpi) return { buf: pixelBuff, w, h };
+    const scale = targetDpi / sourceDpi;
+    const newW = Math.round(w * scale);
+    const newH = Math.round(h * scale);
+    const buf = await sharp(pixelBuff).resize(newW, newH, { kernel: sharp.kernel.lanczos3 }).png().toBuffer();
+    return { buf, w: newW, h: newH };
 }
 
 async function parseSingleNodeToItem(node) {
@@ -70,7 +87,8 @@ async function parseSingleNodeToItem(node) {
     if (w <= 0 || h <= 0) return null;
     
     let pixelBuff = node.canvas ? node.canvas.toBuffer('image/png') : await sharp(Buffer.from(node.imageData.data), { raw: { width: w, height: h, channels: node.channels || 4 } }).png().toBuffer();
-    return { width: w, height: h, pixelData: pixelBuff, name: node.name };
+    const scaled = await upscaleItem(pixelBuff, w, h);
+    return { width: scaled.w, height: scaled.h, pixelData: scaled.buf, name: node.name };
 }
 
 async function mergeGroupNodesToItem(nodes) {
@@ -96,7 +114,8 @@ async function mergeGroupNodesToItem(nodes) {
     });
     
     const buf = await sharp({ create: { width: w, height: h, channels: 4, background: {r:0,g:0,b:0,alpha:0} } }).composite(composites).png().toBuffer();
-    return { width: w, height: h, pixelData: buf, name: "Merged_Level3" };
+    const scaled = await upscaleItem(buf, w, h);
+    return { width: scaled.w, height: scaled.h, pixelData: scaled.buf, name: "Merged_Level3" };
 }
 
 function packItems(items) {
@@ -251,7 +270,7 @@ export async function run() {
                 console.log(`     [·] Procesando TIF Único para Cliente [${clientCache.text}]...`);
                 
                 // Sumamos la cabecera dinámica de su propio color
-                clientCache.items.push(generateHeaderItem(clientId, clientCache.text, clientCache.color));
+                clientCache.items.push(await generateHeaderItem(clientId, clientCache.text, clientCache.color));
                 
                 // Acomodación cerrada a 1 lona
                 const simulation = packItems(clientCache.items);

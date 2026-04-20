@@ -1,5 +1,6 @@
 {
   "dpi": 300,
+  "sourceDpi": 72,
   "maxWidthCm": 57,
   "gapCm": 1,
   "maxSizeBytes": 204000000,
