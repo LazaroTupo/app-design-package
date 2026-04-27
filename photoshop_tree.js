@@ -3,6 +3,25 @@ import path from 'path';
 import { readPsd, initializeCanvas } from 'ag-psd';
 import { createCanvas, createImageData } from 'canvas';
 
+// Helper to safely read files larger than Node's 2GB fs.readFileSync limit
+function readFileSyncSafe(filePath) {
+    const stats = fs.statSync(filePath);
+    if (stats.size > 2147483647) {
+        const fd = fs.openSync(filePath, 'r');
+        const buf = Buffer.allocUnsafe(stats.size);
+        let bytesRead = 0;
+        const chunkSize = 512 * 1024 * 1024; // 512MB chunks
+        while (bytesRead < stats.size) {
+            const toRead = Math.min(chunkSize, stats.size - bytesRead);
+            fs.readSync(fd, buf, bytesRead, toRead, bytesRead);
+            bytesRead += toRead;
+        }
+        fs.closeSync(fd);
+        return buf;
+    }
+    return fs.readFileSync(filePath);
+}
+
 // Inicializar Canvas (Requerido por prevención aunque no modelemos píxeles)
 initializeCanvas(createCanvas, createImageData);
 
@@ -41,7 +60,7 @@ console.log(`Archivo: ${path.basename(filePath)}\n`);
 const startTime = Date.now();
 let psdBuffer;
 try {
-    psdBuffer = fs.readFileSync(filePath);
+    psdBuffer = readFileSyncSafe(filePath);
 } catch (e) {
     console.error(`[X] Error leyendo el archivo: ${e.message}`);
     process.exit(1);

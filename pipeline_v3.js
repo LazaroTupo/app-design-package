@@ -9,6 +9,25 @@ import { app } from 'electron';
 const require = createRequire(import.meta.url);
 const { readPsd, initializeCanvas } = require('ag-psd');
 
+// Helper to safely read files larger than Node's 2GB fs.readFileSync limit
+function readFileSyncSafe(filePath) {
+    const stats = fs.statSync(filePath);
+    if (stats.size > 2147483647) {
+        const fd = fs.openSync(filePath, 'r');
+        const buf = Buffer.allocUnsafe(stats.size);
+        let bytesRead = 0;
+        const chunkSize = 512 * 1024 * 1024; // 512MB chunks
+        while (bytesRead < stats.size) {
+            const toRead = Math.min(chunkSize, stats.size - bytesRead);
+            fs.readSync(fd, buf, bytesRead, toRead, bytesRead);
+            bytesRead += toRead;
+        }
+        fs.closeSync(fd);
+        return buf;
+    }
+    return fs.readFileSync(filePath);
+}
+
 // Activamos el canvas de sistema de Node (permite renderizado de textos y vectores en RAM de alta calidad)
 initializeCanvas(createCanvas);
 
@@ -84,35 +103,7 @@ async function generateHeaderItem(clientNumberStr, orderNumberStr, colorCode) {
     };
 }
 
-function generateSkylineContour(shelves, maxDrawHeight) {
-    let sorted = [...shelves].sort((a,b) => a.y - b.y);
-    if (sorted.length === 0) return null;
-    
-    let pathCmds = [];
-    let lastX = null;
-    
-    for (let i = 0; i < sorted.length; i++) {
-        let s = sorted[i];
-        let x = Math.round(s.usedWidth + (gap_px / 2));
-        let nextY = (i < sorted.length - 1) ? sorted[i+1].y : s.y + s.height + gap_px*2; 
-        
-        if (lastX === null) {
-            pathCmds.push(`M ${x} ${Math.max(0, s.y - gap_px)}`);
-        } else if (lastX !== x) {
-            pathCmds.push(`H ${x}`);
-        }
-        pathCmds.push(`V ${nextY}`);
-        lastX = x;
-    }
-    
-    const strokeW = cmToPx(0.18); 
-    const svgStr = `
-        <svg width="${maxW_px}" height="${Math.round(maxDrawHeight)}">
-            <path d="${pathCmds.join(' ')}" fill="none" stroke="black" stroke-width="${strokeW}" stroke-linejoin="miter" />
-        </svg>
-    `;
-    return Buffer.from(svgStr);
-}
+
 
 // Escalar un buffer de imagen al ratio DPI (fuente 72ppi → destino 300ppi)
 async function upscaleItem(pixelBuff, w, h) {
@@ -169,73 +160,136 @@ async function mergeGroupNodesToItem(nodes) {
     return { width: scaled.w, height: scaled.h, pixelData: scaled.buf, name: "Merged_Level3" };
 }
 
-function packItems(items, initialShelves) {
-    let shelves = JSON.parse(JSON.stringify(initialShelves));
+class MaxRects {
+    constructor(width, height) {
+        this.freeRects = [{ x: 0, y: 0, w: width, h: height }];
+    }
+    
+    insert(w, h, allowRotate) {
+        let bestNode = { x: 0, y: 0, w: 0, h: 0 };
+        let bestY = Infinity;
+        let bestX = Infinity;
+        let bestIndex = -1;
+        let rotated = false;
+        
+        for (let i = 0; i < this.freeRects.length; i++) {
+            let r = this.freeRects[i];
+            
+            if (r.w >= w && r.h >= h) {
+                if (r.y < bestY || (r.y === bestY && r.x < bestX)) {
+                    bestNode = { x: r.x, y: r.y, w: w, h: h };
+                    bestY = r.y;
+                    bestX = r.x;
+                    bestIndex = i;
+                    rotated = false;
+                }
+            }
+            
+            if (allowRotate && r.w >= h && r.h >= w) {
+                if (r.y < bestY || (r.y === bestY && r.x < bestX)) {
+                    bestNode = { x: r.x, y: r.y, w: h, h: w };
+                    bestY = r.y;
+                    bestX = r.x;
+                    bestIndex = i;
+                    rotated = true;
+                }
+            }
+        }
+        
+        if (bestIndex === -1) return null;
+        
+        this.splitFreeNode(bestNode);
+        this.pruneFreeList();
+        
+        return { x: bestNode.x, y: bestNode.y, rotated: rotated };
+    }
+    
+    splitFreeNode(usedNode) {
+        let newRects = [];
+        for (let i = 0; i < this.freeRects.length; i++) {
+            let r = this.freeRects[i];
+            if (this.intersect(r, usedNode)) {
+                if (usedNode.y > r.y && usedNode.y < r.y + r.h) {
+                    newRects.push({ x: r.x, y: r.y, w: r.w, h: usedNode.y - r.y });
+                }
+                if (usedNode.y + usedNode.h < r.y + r.h) {
+                    newRects.push({ x: r.x, y: usedNode.y + usedNode.h, w: r.w, h: r.y + r.h - (usedNode.y + usedNode.h) });
+                }
+                if (usedNode.x > r.x && usedNode.x < r.x + r.w) {
+                    newRects.push({ x: r.x, y: r.y, w: usedNode.x - r.x, h: r.h });
+                }
+                if (usedNode.x + usedNode.w < r.x + r.w) {
+                    newRects.push({ x: usedNode.x + usedNode.w, y: r.y, w: r.x + r.w - (usedNode.x + usedNode.w), h: r.h });
+                }
+                this.freeRects.splice(i, 1);
+                i--;
+            }
+        }
+        this.freeRects = this.freeRects.concat(newRects);
+    }
+    
+    intersect(r1, r2) {
+        return r1.x < r2.x + r2.w && r1.x + r1.w > r2.x && r1.y < r2.y + r2.h && r1.y + r1.h > r2.y;
+    }
+    
+    pruneFreeList() {
+        for (let i = 0; i < this.freeRects.length; i++) {
+            for (let j = i + 1; j < this.freeRects.length; j++) {
+                if (this.isContained(this.freeRects[i], this.freeRects[j])) {
+                    this.freeRects.splice(i, 1);
+                    i--;
+                    break;
+                }
+                if (this.isContained(this.freeRects[j], this.freeRects[i])) {
+                    this.freeRects.splice(j, 1);
+                    j--;
+                }
+            }
+        }
+    }
+    
+    isContained(r1, r2) {
+        return r1.x >= r2.x && r1.y >= r2.y && r1.x + r1.w <= r2.x + r2.w && r1.y + r1.h <= r2.y + r2.h;
+    }
+}
+
+function packItems(items, initialPacker) {
+    let packer = new MaxRects(maxW_px, 9999999);
+    packer.freeRects = JSON.parse(JSON.stringify(initialPacker.freeRects));
+    
     let placedLocally = [];
     let localMaxY = 0;
     
     let headerItem = items.find(i => i.name === 'Cabecera');
-    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a,b) => (b.width * b.height) - (a.width * a.height));
+    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a,b) => {
+        return Math.max(b.width, b.height) - Math.max(a.width, a.height);
+    });
 
-    // Forzar renderizado incondicional de la cabecera en el extremo superior superior
     if (headerItem) {
-        let newY = shelves.length > 0 ? shelves[shelves.length - 1].y + shelves[shelves.length - 1].height + gap_px : gap_px;
-        shelves.push({ y: newY, height: headerItem.height, usedWidth: headerItem.width + gap_px });
-        placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(gap_px), top: Math.round(newY) });
-        if (newY + headerItem.height > localMaxY) localMaxY = newY + headerItem.height;
+        let res = packer.insert(headerItem.width + gap_px*2, headerItem.height + gap_px*2, false);
+        if (res) {
+            placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
+            localMaxY = res.y + headerItem.height + gap_px*2;
+        }
     }
 
     for (const item of itemPool) {
-        let placed = false;
-        for (const shelf of shelves) {
-            let fitsNormal = (shelf.usedWidth + item.width + gap_px <= maxW_px - gap_px) && (item.height <= shelf.height);
-            let fitsRotated = (shelf.usedWidth + item.height + gap_px <= maxW_px - gap_px) && (item.width <= shelf.height);
-            
-            if (item.isSvg || item.name === 'Cabecera') fitsRotated = false; // No rotar cabeceras legibles
-
-            if (fitsNormal && fitsRotated) {
-                // Escoger la orientación que desperdicie MENOS altura en este estante (Best Height Fit)
-                let wasteNormal = shelf.height - item.height;
-                let wasteRotated = shelf.height - item.width;
-                if (wasteRotated < wasteNormal) fitsNormal = false; 
-                else fitsRotated = false;
-            }
-
-            if (fitsNormal) {
-                placedLocally.push({ input: item.pixelData, rotated: false, left: Math.round(shelf.usedWidth + gap_px), top: Math.round(shelf.y) });
-                shelf.usedWidth += item.width + gap_px;
-                if (shelf.y + item.height > localMaxY) localMaxY = shelf.y + item.height;
-                placed = true;
-                break;
-            } else if (fitsRotated) {
-                placedLocally.push({ input: item.pixelData, rotated: true, left: Math.round(shelf.usedWidth + gap_px), top: Math.round(shelf.y) });
-                shelf.usedWidth += item.height + gap_px;
-                if (shelf.y + item.width > localMaxY) localMaxY = shelf.y + item.width;
-                placed = true;
-                break;
-            }
-        }
+        let canRotate = !item.isSvg;
+        let res = packer.insert(item.width + gap_px*2, item.height + gap_px*2, canRotate);
         
-        if (!placed) {
-            let rotateFallback = false;
-            if (item.width + gap_px*2 > maxW_px && item.height + gap_px*2 <= maxW_px && !item.isSvg) {
-                rotateFallback = true; // Rotar a la fuerza si original no cabe de ancho en lienzo virgen
+        if (res) {
+            let actualW = res.rotated ? item.height : item.width;
+            let actualH = res.rotated ? item.width : item.height;
+            placedLocally.push({ input: item.pixelData, rotated: res.rotated, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
+            if (res.y + actualH + gap_px*2 > localMaxY) {
+                localMaxY = res.y + actualH + gap_px*2;
             }
-            
-            let newY = shelves.length > 0 ? shelves[shelves.length - 1].y + shelves[shelves.length - 1].height + gap_px : gap_px;
-            
-            if (!rotateFallback) {
-                shelves.push({ y: newY, height: item.height, usedWidth: item.width + gap_px });
-                placedLocally.push({ input: item.pixelData, rotated: false, left: Math.round(gap_px), top: Math.round(newY) });
-                if (newY + item.height > localMaxY) localMaxY = newY + item.height;
-            } else {
-                shelves.push({ y: newY, height: item.width, usedWidth: item.height + gap_px });
-                placedLocally.push({ input: item.pixelData, rotated: true, left: Math.round(gap_px), top: Math.round(newY) });
-                if (newY + item.width > localMaxY) localMaxY = newY + item.width;
-            }
+        } else {
+            console.log(`     [AVISO] Ítem ${item.name} es demasiado grande para caber en este lienzo.`);
         }
     }
-    return { shelves, placedLocally, localMaxY };
+    
+    return { packer, placedLocally, localMaxY };
 }
 
 async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outDir) {
@@ -257,16 +311,41 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
         };
     }));
     
-    let pipeline = sharp({
+    const baseBuffer = await sharp({
         create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
         limitInputPixels: false
-    }).composite(processedItems);
+    }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
 
     const finalPath = path.join(outDir, `LONA_V3_CORTE_${canvasCutIndex}.tif`);
-    await pipeline.withMetadata({ density: config.dpi }).tiff({ compression: 'lzw', squash: true }).toFile(finalPath);
+    const maxBytes = config.maxSizeBytes || 204000000;
+    const step = config.downscaleStep || 0.05;
     
-    const mb = (fs.statSync(finalPath).size / (1024 * 1024)).toFixed(2);
-    console.log(`  [ÉXITO] Lona física guardada: ${finalPath} (${mb} MB)`);
+    let scale = 1.0;
+    let tiffBuffer;
+    let finalDpi = config.dpi || 300;
+    
+    while (true) {
+        let finalW = Math.round(maxW_px * scale);
+        let finalH = Math.round(canvasHeight * scale);
+        finalDpi = Math.round((config.dpi || 300) * scale);
+        
+        if (scale < 1.0) {
+            console.log(`     [~] Ajustando resolución a ${finalDpi} DPI (${Math.round(scale * 100)}%)...`);
+        }
+        
+        tiffBuffer = await sharp(baseBuffer.data, { raw: baseBuffer.info })
+            .resize(finalW, finalH, { kernel: sharp.kernel.lanczos3, fastShrinkOnLoad: false })
+            .withMetadata({ density: finalDpi })
+            .tiff({ compression: 'lzw', squash: true })
+            .toBuffer();
+            
+        if (tiffBuffer.length <= maxBytes || scale <= 0.1) break;
+        scale -= step;
+    }
+
+    fs.writeFileSync(finalPath, tiffBuffer);
+    const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
+    console.log(`  [ÉXITO] Lona física guardada: LONA_V3_CORTE_${canvasCutIndex}.tif (${mb} MB a ${finalDpi} DPI)`);
 }
 
 export async function run() {
@@ -304,9 +383,10 @@ export async function run() {
 
     const globalClients = new Map();
     
-    for (const file of psdFiles) {
+    let processedFiles = 0;
+    for (const file of files) {
         console.log(`  -> Diseccionando ${file}...`);
-        const buf = fs.readFileSync(path.join(inDir, file));
+        const buf = readFileSyncSafe(path.join(inDir, file));
         const psd = readPsd(buf, { skipThumbnail: true });
         if (!psd.children) continue;
 
@@ -358,55 +438,49 @@ export async function run() {
                 globalClients.set(clientId, clientItemsArrays);
             }
         }
+        processedFiles++;
+        console.log(`##PROGRESS:${Math.round((processedFiles / files.length) * 50)}`);
     }
 
     console.log(`\n  >> Preparando Acomodación Asíncrona de ${globalClients.size} clientes...`);
 
-    let activeShelves = [];
+    let activePacker = new MaxRects(maxW_px, 9999999);
     let activePlacedItems = [];
     let currentMaxY = 0;
     let lonaCorteIndex = 1;
     const LIMIT = config.maxSizeBytes / (1024 * 1024);
+    
+    let clientsProcessed = 0;
+    let totalClients = globalClients.size;
     
     for (const [clientId, info] of globalClients.entries()) {
         console.log(`     [·] Entrelazando topologías de ${clientId}...`);
         
         info.items.push(await generateHeaderItem(clientId, info.text, info.color)); // 1 sola vez
         
-        const preBoundaryShelves = JSON.parse(JSON.stringify(activeShelves));
-        
-        // Efecto Marginación Estándar 2cm: Si no es virgen la lona, inflamos shelves un centímetro abajo/derecha.
-        if (activePlacedItems.length > 0) {
-            for (let s of activeShelves) {
-                s.y += clientOffset_px;
-                s.usedWidth += clientOffset_px;
-            }
-        }
-        
-        const sim = packItems(info.items, activeShelves);
+        const sim = packItems(info.items, activePacker);
         const tY = Math.max(currentMaxY, sim.localMaxY);
         const estMB = estimateMB(maxW_px, tY);
         
         if (estMB > LIMIT && activePlacedItems.length > 0) {
             await renderCanvas(activePlacedItems, currentMaxY, lonaCorteIndex, outDir);
-            activeShelves = [];
+            activePacker = new MaxRects(maxW_px, 9999999);
             activePlacedItems = [];
             currentMaxY = 0;
             lonaCorteIndex++;
             
-            const freshSim = packItems(info.items, activeShelves);
-            activeShelves = freshSim.shelves;
+            const freshSim = packItems(info.items, activePacker);
+            activePacker = freshSim.packer;
             activePlacedItems = freshSim.placedLocally;
             currentMaxY = freshSim.localMaxY;
         } else {
-            if (activePlacedItems.length > 0) {
-                const frontierLine = generateSkylineContour(preBoundaryShelves, tY);
-                if (frontierLine) activePlacedItems.push({ input: frontierLine, left: 0, top: 0 });
-            }
-            activeShelves = sim.shelves;
+            activePacker = sim.packer;
             activePlacedItems = activePlacedItems.concat(sim.placedLocally);
             currentMaxY = tY;
         }
+        
+        clientsProcessed++;
+        console.log(`##PROGRESS:${Math.round(50 + ((clientsProcessed / totalClients) * 50))}`);
     }
 
     if (activePlacedItems.length > 0) {

@@ -4,6 +4,9 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { executePipeline } from './adapter.js';
 
+// Incrementar el límite de RAM de V8 a 6GB para permitir archivos PSB/PSD gigantes (> 2GB)
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=6144');
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 

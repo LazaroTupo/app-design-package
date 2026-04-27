@@ -5,7 +5,7 @@
   "main": "main.js",
   "type": "module",
   "scripts": {
-    "start": "node pipeline.js",
+    "start": "node --max-old-space-size=6144 pipeline_v4.js",
     "gui": "electron .",
     "build": "electron-builder --win"
   },

@@ -93,7 +93,7 @@ Abre la interfaz gráfica directamente desde el código fuente. Ideal para proba
 
 ### 3. Compilar el ejecutable distribuible (.exe portable)
 ```bash
-npx electron-packager . MotorEmpaquetador --platform=win32 --arch=x64 --out=Release --ignore="^/(dist|MotorBeta|Empaquetador_|App_Final|Desktop_ASAR_Edition|Distribucion_ASAR|Release|inputs|outputs|test|\.git)" --overwrite
+npx electron-packager . MotorEmpaquetador --platform=win32 --arch=x64 --out=Release --ignore="^/(Release|inputs|outputs|test|\.git)" --overwrite
 ```
 El ejecutable final quedará en:
 ```

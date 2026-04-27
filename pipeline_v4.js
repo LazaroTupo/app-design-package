@@ -9,6 +9,25 @@ import { app } from 'electron';
 const require = createRequire(import.meta.url);
 const { readPsd, initializeCanvas } = require('ag-psd');
 
+// Helper to safely read files larger than Node's 2GB fs.readFileSync limit
+function readFileSyncSafe(filePath) {
+    const stats = fs.statSync(filePath);
+    if (stats.size > 2147483647) {
+        const fd = fs.openSync(filePath, 'r');
+        const buf = Buffer.allocUnsafe(stats.size);
+        let bytesRead = 0;
+        const chunkSize = 512 * 1024 * 1024; // 512MB chunks
+        while (bytesRead < stats.size) {
+            const toRead = Math.min(chunkSize, stats.size - bytesRead);
+            fs.readSync(fd, buf, bytesRead, toRead, bytesRead);
+            bytesRead += toRead;
+        }
+        fs.closeSync(fd);
+        return buf;
+    }
+    return fs.readFileSync(filePath);
+}
+
 // Archivo V4: Un TIF independiente por Cliente usando Inteligencia Tri-Nivel V3
 
 initializeCanvas(createCanvas);
@@ -118,71 +137,167 @@ async function mergeGroupNodesToItem(nodes) {
     return { width: scaled.w, height: scaled.h, pixelData: scaled.buf, name: "Merged_Level3" };
 }
 
-function packItems(items) {
-    let shelves = [];
-    let placedLocally = [];
-    let localMaxY = 0;
-    
-    let headerItem = items.find(i => i.name === 'Cabecera');
-    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a,b) => (b.width * b.height) - (a.width * a.height));
-
-    if (headerItem) {
-        let newY = gap_px;
-        shelves.push({ y: newY, height: headerItem.height, usedWidth: headerItem.width + gap_px });
-        placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(gap_px), top: Math.round(newY) });
-        localMaxY = newY + headerItem.height;
+class MaxRects {
+    constructor(width, height) {
+        this.freeRects = [{ x: 0, y: 0, w: width, h: height }];
     }
-
-    for (const item of itemPool) {
-        let placed = false;
-        for (const shelf of shelves) {
-            let fitsNormal = (shelf.usedWidth + item.width + gap_px <= maxW_px - gap_px) && (item.height <= shelf.height);
-            let fitsRotated = (shelf.usedWidth + item.height + gap_px <= maxW_px - gap_px) && (item.width <= shelf.height);
+    
+    insert(w, h, allowRotate) {
+        let bestNode = { x: 0, y: 0, w: 0, h: 0 };
+        let bestY = Infinity;
+        let bestX = Infinity;
+        let bestIndex = -1;
+        let rotated = false;
+        
+        for (let i = 0; i < this.freeRects.length; i++) {
+            let r = this.freeRects[i];
             
-            if (item.isSvg || item.name === 'Cabecera') fitsRotated = false;
-
-            if (fitsNormal && fitsRotated) {
-                let wasteNormal = shelf.height - item.height;
-                let wasteRotated = shelf.height - item.width;
-                if (wasteRotated < wasteNormal) fitsNormal = false; 
-                else fitsRotated = false;
+            if (r.w >= w && r.h >= h) {
+                if (r.y < bestY || (r.y === bestY && r.x < bestX)) {
+                    bestNode = { x: r.x, y: r.y, w: w, h: h };
+                    bestY = r.y;
+                    bestX = r.x;
+                    bestIndex = i;
+                    rotated = false;
+                }
             }
-
-            if (fitsNormal) {
-                placedLocally.push({ input: item.pixelData, rotated: false, left: Math.round(shelf.usedWidth + gap_px), top: Math.round(shelf.y) });
-                shelf.usedWidth += item.width + gap_px;
-                if (shelf.y + item.height > localMaxY) localMaxY = shelf.y + item.height;
-                placed = true;
-                break;
-            } else if (fitsRotated) {
-                placedLocally.push({ input: item.pixelData, rotated: true, left: Math.round(shelf.usedWidth + gap_px), top: Math.round(shelf.y) });
-                shelf.usedWidth += item.height + gap_px;
-                if (shelf.y + item.width > localMaxY) localMaxY = shelf.y + item.width;
-                placed = true;
-                break;
+            
+            if (allowRotate && r.w >= h && r.h >= w) {
+                if (r.y < bestY || (r.y === bestY && r.x < bestX)) {
+                    bestNode = { x: r.x, y: r.y, w: h, h: w };
+                    bestY = r.y;
+                    bestX = r.x;
+                    bestIndex = i;
+                    rotated = true;
+                }
             }
         }
         
-        if (!placed) {
-            let rotateFallback = false;
-            if (item.width + gap_px*2 > maxW_px && item.height + gap_px*2 <= maxW_px && !item.isSvg) {
-                rotateFallback = true;
+        if (bestIndex === -1) return null;
+        
+        this.splitFreeNode(bestNode);
+        this.pruneFreeList();
+        
+        return { x: bestNode.x, y: bestNode.y, rotated: rotated };
+    }
+    
+    splitFreeNode(usedNode) {
+        let newRects = [];
+        for (let i = 0; i < this.freeRects.length; i++) {
+            let r = this.freeRects[i];
+            if (this.intersect(r, usedNode)) {
+                if (usedNode.y > r.y && usedNode.y < r.y + r.h) {
+                    newRects.push({ x: r.x, y: r.y, w: r.w, h: usedNode.y - r.y });
+                }
+                if (usedNode.y + usedNode.h < r.y + r.h) {
+                    newRects.push({ x: r.x, y: usedNode.y + usedNode.h, w: r.w, h: r.y + r.h - (usedNode.y + usedNode.h) });
+                }
+                if (usedNode.x > r.x && usedNode.x < r.x + r.w) {
+                    newRects.push({ x: r.x, y: r.y, w: usedNode.x - r.x, h: r.h });
+                }
+                if (usedNode.x + usedNode.w < r.x + r.w) {
+                    newRects.push({ x: usedNode.x + usedNode.w, y: r.y, w: r.x + r.w - (usedNode.x + usedNode.w), h: r.h });
+                }
+                this.freeRects.splice(i, 1);
+                i--;
             }
-            
-            let newY = shelves.length > 0 ? shelves[shelves.length - 1].y + shelves[shelves.length - 1].height + gap_px : gap_px;
-            
-            if (!rotateFallback) {
-                shelves.push({ y: newY, height: item.height, usedWidth: item.width + gap_px });
-                placedLocally.push({ input: item.pixelData, rotated: false, left: Math.round(gap_px), top: Math.round(newY) });
-                if (newY + item.height > localMaxY) localMaxY = newY + item.height;
-            } else {
-                shelves.push({ y: newY, height: item.width, usedWidth: item.height + gap_px });
-                placedLocally.push({ input: item.pixelData, rotated: true, left: Math.round(gap_px), top: Math.round(newY) });
-                if (newY + item.width > localMaxY) localMaxY = newY + item.width;
+        }
+        this.freeRects = this.freeRects.concat(newRects);
+    }
+    
+    intersect(r1, r2) {
+        return r1.x < r2.x + r2.w && r1.x + r1.w > r2.x && r1.y < r2.y + r2.h && r1.y + r1.h > r2.y;
+    }
+    
+    pruneFreeList() {
+        for (let i = 0; i < this.freeRects.length; i++) {
+            for (let j = i + 1; j < this.freeRects.length; j++) {
+                if (this.isContained(this.freeRects[i], this.freeRects[j])) {
+                    this.freeRects.splice(i, 1);
+                    i--;
+                    break;
+                }
+                if (this.isContained(this.freeRects[j], this.freeRects[i])) {
+                    this.freeRects.splice(j, 1);
+                    j--;
+                }
             }
         }
     }
-    return { placedLocally, localMaxY };
+    
+    isContained(r1, r2) {
+        return r1.x >= r2.x && r1.y >= r2.y && r1.x + r1.w <= r2.x + r2.w && r1.y + r1.h <= r2.y + r2.h;
+    }
+}
+
+function packItems(items) {
+    const maxBytes = config.maxSizeBytes || 204000000;
+    const bytesPerPixelEst = 1.5; 
+    const maxPixels = maxBytes / bytesPerPixelEst;
+    // splitHeight es el límite estimado de altura en píxeles antes de exceder el peso
+    const splitHeight = Math.max(Math.floor(maxPixels / maxW_px), cmToPx(50));
+
+    let canvases = [];
+    let placedLocally = [];
+    let localMaxY = 0;
+    let packer = new MaxRects(maxW_px, splitHeight);
+    
+    let headerItem = items.find(i => i.name === 'Cabecera');
+    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a,b) => {
+        return Math.max(b.width, b.height) - Math.max(a.width, a.height);
+    });
+
+    const startNewCanvas = () => {
+        if (placedLocally.length > 0) {
+            canvases.push({ placedLocally, localMaxY });
+        }
+        packer = new MaxRects(maxW_px, splitHeight);
+        placedLocally = [];
+        localMaxY = 0;
+        
+        if (headerItem) {
+            let res = packer.insert(headerItem.width + gap_px*2, headerItem.height + gap_px*2, false);
+            if (res) {
+                placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
+                localMaxY = res.y + headerItem.height + gap_px*2;
+            }
+        }
+    };
+
+    if (headerItem) {
+        let res = packer.insert(headerItem.width + gap_px*2, headerItem.height + gap_px*2, false);
+        if (res) {
+            placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
+            localMaxY = res.y + headerItem.height + gap_px*2;
+        }
+    }
+
+    for (const item of itemPool) {
+        let canRotate = !item.isSvg;
+        let res = packer.insert(item.width + gap_px*2, item.height + gap_px*2, canRotate);
+        
+        if (!res) {
+            startNewCanvas();
+            res = packer.insert(item.width + gap_px*2, item.height + gap_px*2, canRotate);
+        }
+        
+        if (res) {
+            let actualW = res.rotated ? item.height : item.width;
+            let actualH = res.rotated ? item.width : item.height;
+            placedLocally.push({ input: item.pixelData, rotated: res.rotated, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
+            if (res.y + actualH + gap_px*2 > localMaxY) {
+                localMaxY = res.y + actualH + gap_px*2;
+            }
+        } else {
+            console.log(`     [AVISO] Ítem ${item.name} es demasiado grande para caber en un canvas limpio. Se omitirá.`);
+        }
+    }
+    
+    if (placedLocally.length > 0) {
+        canvases.push({ placedLocally, localMaxY });
+    }
+    
+    return canvases;
 }
 
 export async function run() {
@@ -218,19 +333,26 @@ export async function run() {
 
     if (psdFiles.length === 0) return;
 
+    let processedFiles = 0;
+
     for (const file of psdFiles) {
         console.log(`\n================================`);
         console.log(`  -> Diseccionando archivo global: ${file}`);
         
         try {
-            const buf = fs.readFileSync(path.join(inDir, file));
+            const buf = readFileSyncSafe(path.join(inDir, file));
             const psd = readPsd(buf, { skipThumbnail: true });
-            if (!psd.children) continue;
+            if (!psd.children) {
+                processedFiles++;
+                console.log(`##PROGRESS:${Math.round((processedFiles / psdFiles.length) * 100)}`);
+                continue;
+            }
 
-            for (const child of psd.children) {
-                if (!child.children) continue;
-                if (child.name.trim().toUpperCase() === 'PLANTILLA') continue;
-                
+            let validClients = psd.children.filter(c => c.children && c.name.trim().toUpperCase() !== 'PLANTILLA');
+            let processedClients = 0;
+
+            for (const child of validClients) {
+                processedClients++;
                 const clientId = child.name.trim();
                 let clientCache = { items: [], text: clientId, color: "#3b82f6", foundN: false }; // Por defecto Azul
                 
@@ -272,40 +394,58 @@ export async function run() {
                 // Sumamos la cabecera dinámica de su propio color
                 clientCache.items.push(await generateHeaderItem(clientId, clientCache.text, clientCache.color));
                 
-                // Acomodación cerrada a 1 lona
-                const simulation = packItems(clientCache.items);
-                const canvasHeight = Math.round(simulation.localMaxY + (gap_px * 2));
+                // Acomodación dividida dinámicamente según maxSizeBytes
+                const canvases = packItems(clientCache.items);
                 
                 let safeName = clientId.replace(/[\/\?<>\\:\*\|"]/g, '-').trim();
-                console.log(`     [·] Procesando TIF Único para Cliente [${clientCache.text}]...`);
+                console.log(`     [·] Procesando TIF(s) para Cliente [${clientCache.text}]...`);
                 
-                // Procesar Rotaciones Físicas en Memoria antes de Componer
-                const processedItems = await Promise.all(simulation.placedLocally.map(async (pItem) => {
-                    let finalBuffer = pItem.input;
-                    if (pItem.rotated) {
-                        finalBuffer = await sharp(pItem.input).rotate(90, { background: {r:0,g:0,b:0,alpha:0} }).png().toBuffer();
-                    }
-                    return {
-                        input: finalBuffer,
-                        left: pItem.left,
-                        top: pItem.top
-                    };
-                }));
-                
-                let pipeline = sharp({
-                    create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
-                    limitInputPixels: false
-                }).composite(processedItems);
+                for (let cIdx = 0; cIdx < canvases.length; cIdx++) {
+                    const simulation = canvases[cIdx];
+                    const canvasHeight = Math.round(simulation.localMaxY + (gap_px * 2));
+                    
+                    const suffix = canvases.length > 1 ? `_Parte${cIdx + 1}` : '';
+                    const finalPath = path.join(outDir, `${safeName}${suffix}.tif`);
+                    
+                    // Procesar Rotaciones Físicas en Memoria antes de Componer
+                    const processedItems = await Promise.all(simulation.placedLocally.map(async (pItem) => {
+                        let finalBuffer = pItem.input;
+                        if (pItem.rotated) {
+                            finalBuffer = await sharp(pItem.input).rotate(90, { background: {r:0,g:0,b:0,alpha:0} }).png().toBuffer();
+                        }
+                        return {
+                            input: finalBuffer,
+                            left: pItem.left,
+                            top: pItem.top
+                        };
+                    }));
+                    
+                    const baseBuffer = await sharp({
+                        create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
+                        limitInputPixels: false
+                    }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
 
-                const finalPath = path.join(outDir, `${safeName}.tif`);
+                    const finalDpi = config.dpi || 300;
+                    console.log(`       [~] Generando TIF a resolución real de ${finalDpi} DPI...`);
+                    
+                    const tiffBuffer = await sharp(baseBuffer.data, { raw: baseBuffer.info })
+                        .withMetadata({ density: finalDpi })
+                        .tiff({ compression: 'lzw', squash: true })
+                        .toBuffer();
+
+                    fs.writeFileSync(finalPath, tiffBuffer);
+                    const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
+                    console.log(`      > [ÉXITO] Lona generada: ${safeName}${suffix}.tif (${mb} MB)`);
+                }
                 
-                await pipeline.withMetadata({ density: config.dpi }).tiff({ compression: 'lzw', squash: true }).toFile(finalPath);
-                const mb = (fs.statSync(finalPath).size / (1024 * 1024)).toFixed(2);
-                console.log(`      > [ÉXITO] Lona generada: ${safeName}.tif (${mb} MB)`);
+                let globalPct = Math.round(((processedFiles + (processedClients / validClients.length)) / psdFiles.length) * 100);
+                console.log(`##PROGRESS:${globalPct}`);
             }
         } catch(e) {
             console.error(`Error de parseo en ${file}:`, e);
         }
+        processedFiles++;
+        console.log(`##PROGRESS:${Math.round((processedFiles / psdFiles.length) * 100)}`);
     }
     console.log(`\n>> Algoritmo Finalizado >>`);
 }

@@ -61,6 +61,13 @@ function appendLog(msg, type = '') {
 }
 
 window.electronAPI.onConsoleMsg((msg) => {
+    if (typeof msg === 'string' && msg.startsWith('##PROGRESS:')) {
+        const pct = msg.replace('##PROGRESS:', '').trim();
+        document.getElementById('progress-fill').style.width = pct + '%';
+        document.getElementById('progress-text').innerText = pct + '%';
+        return;
+    }
+
     let type = '';
     if (msg.includes('[OK]') || msg.includes('[ÉXITO]')) type = 'success';
     if (msg.includes('[AVISO]')) type = 'error';
@@ -78,6 +85,10 @@ runBtn.addEventListener('click', async () => {
     
     statusIndicator.className = 'status-indicator running';
     statusIndicator.innerHTML = '<span class="pulse"></span> Interconectando hilos...';
+    
+    document.getElementById('progress-section').style.display = 'block';
+    document.getElementById('progress-fill').style.width = '0%';
+    document.getElementById('progress-text').innerText = '0%';
     
     consoleOutput.innerHTML = '';
     appendLog('>> Inicializando Motor de Empaquetado...', 'sys');
