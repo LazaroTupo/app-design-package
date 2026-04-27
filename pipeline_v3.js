@@ -51,22 +51,22 @@ function scanColorFromCanvas(node) {
     const w = node.canvas.width;
     const h = node.canvas.height;
     if (w === 0 || h === 0) return "#000000";
-    
+
     const imgData = ctx.getImageData(0, 0, w, h).data;
     let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
-    
+
     for (let i = 0; i < imgData.length; i += 4) {
-        if (imgData[i+3] > 60) { // Omitir transparente
+        if (imgData[i + 3] > 60) { // Omitir transparente
             rSum += imgData[i];
-            gSum += imgData[i+1];
-            bSum += imgData[i+2];
+            gSum += imgData[i + 1];
+            bSum += imgData[i + 2];
             cnt++;
         }
     }
-    
+
     if (cnt === 0) return "#000000";
-    let aR = rSum/cnt, aG = gSum/cnt, aB = bSum/cnt;
-    
+    let aR = rSum / cnt, aG = gSum / cnt, aB = bSum / cnt;
+
     if (aR > 130 && aR > aG * 1.5 && aR > aB * 1.5) return "#ef4444"; // Rojo (Prioridad)
     if (aG > 130 && aG > aR * 1.2 && aG > aB * 1.2) return "#10b981"; // Verde (Lima)
     return "#000000"; // Negro (Provincia)
@@ -79,7 +79,7 @@ async function generateHeaderItem(clientNumberStr, orderNumberStr, colorCode) {
     const w = cmToPxSrc(config.maxWidthCm) - gapSrc * 2;
     const h = cmToPxSrc(7.0); // 7.0cm de alto para texto de 4.5cm
     const fontPx = cmToPxSrc(4.5); // 4.5cm de fuente en el resultado final impreso
-    
+
     const headerSvg = `
         <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
             <rect width="100%" height="100%" fill="none" />
@@ -122,7 +122,7 @@ async function parseSingleNodeToItem(node) {
     let w = node.right - node.left;
     let h = node.bottom - node.top;
     if (w <= 0 || h <= 0) return null;
-    
+
     let pixelBuff;
     if (node.canvas) {
         pixelBuff = node.canvas.toBuffer('image/png');
@@ -135,16 +135,16 @@ async function parseSingleNodeToItem(node) {
 
 async function mergeGroupNodesToItem(nodes) {
     if (nodes.length === 0) return null;
-    
+
     const minX = Math.min(...nodes.map(n => n.left));
     const minY = Math.min(...nodes.map(n => n.top));
     const maxX = Math.max(...nodes.map(n => n.right));
     const maxY = Math.max(...nodes.map(n => n.bottom));
     const w = maxX - minX;
     const h = maxY - minY;
-    
+
     if (w <= 0 || h <= 0) return null;
-    
+
     const composites = nodes.map(l => {
         return {
             input: l.canvas ? l.canvas.toBuffer('image/png') : Buffer.from(l.imageData.data),
@@ -154,8 +154,8 @@ async function mergeGroupNodesToItem(nodes) {
             ...(l.canvas ? {} : { raw: { width: l.right - l.left, height: l.bottom - l.top, channels: l.channels || 4 } })
         }
     });
-    
-    const buf = await sharp({ create: { width: w, height: h, channels: 4, background: {r:0,g:0,b:0,alpha:0} } }).composite(composites).png().toBuffer();
+
+    const buf = await sharp({ create: { width: w, height: h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(composites).png().toBuffer();
     const scaled = await upscaleItem(buf, w, h);
     return { width: scaled.w, height: scaled.h, pixelData: scaled.buf, name: "Merged_Level3" };
 }
@@ -164,17 +164,17 @@ class MaxRects {
     constructor(width, height) {
         this.freeRects = [{ x: 0, y: 0, w: width, h: height }];
     }
-    
+
     insert(w, h, allowRotate) {
         let bestNode = { x: 0, y: 0, w: 0, h: 0 };
         let bestY = Infinity;
         let bestX = Infinity;
         let bestIndex = -1;
         let rotated = false;
-        
+
         for (let i = 0; i < this.freeRects.length; i++) {
             let r = this.freeRects[i];
-            
+
             if (r.w >= w && r.h >= h) {
                 if (r.y < bestY || (r.y === bestY && r.x < bestX)) {
                     bestNode = { x: r.x, y: r.y, w: w, h: h };
@@ -184,7 +184,7 @@ class MaxRects {
                     rotated = false;
                 }
             }
-            
+
             if (allowRotate && r.w >= h && r.h >= w) {
                 if (r.y < bestY || (r.y === bestY && r.x < bestX)) {
                     bestNode = { x: r.x, y: r.y, w: h, h: w };
@@ -195,15 +195,15 @@ class MaxRects {
                 }
             }
         }
-        
+
         if (bestIndex === -1) return null;
-        
+
         this.splitFreeNode(bestNode);
         this.pruneFreeList();
-        
+
         return { x: bestNode.x, y: bestNode.y, rotated: rotated };
     }
-    
+
     splitFreeNode(usedNode) {
         let newRects = [];
         for (let i = 0; i < this.freeRects.length; i++) {
@@ -227,11 +227,11 @@ class MaxRects {
         }
         this.freeRects = this.freeRects.concat(newRects);
     }
-    
+
     intersect(r1, r2) {
         return r1.x < r2.x + r2.w && r1.x + r1.w > r2.x && r1.y < r2.y + r2.h && r1.y + r1.h > r2.y;
     }
-    
+
     pruneFreeList() {
         for (let i = 0; i < this.freeRects.length; i++) {
             for (let j = i + 1; j < this.freeRects.length; j++) {
@@ -247,7 +247,7 @@ class MaxRects {
             }
         }
     }
-    
+
     isContained(r1, r2) {
         return r1.x >= r2.x && r1.y >= r2.y && r1.x + r1.w <= r2.x + r2.w && r1.y + r1.h <= r2.y + r2.h;
     }
@@ -256,51 +256,51 @@ class MaxRects {
 function packItems(items, initialPacker) {
     let packer = new MaxRects(maxW_px, 9999999);
     packer.freeRects = JSON.parse(JSON.stringify(initialPacker.freeRects));
-    
+
     let placedLocally = [];
     let localMaxY = 0;
-    
+
     let headerItem = items.find(i => i.name === 'Cabecera');
-    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a,b) => {
+    let itemPool = items.filter(i => i.name !== 'Cabecera').sort((a, b) => {
         return Math.max(b.width, b.height) - Math.max(a.width, a.height);
     });
 
     if (headerItem) {
-        let res = packer.insert(headerItem.width + gap_px*2, headerItem.height + gap_px*2, false);
+        let res = packer.insert(Math.min(headerItem.width + gap_px * 2, maxW_px), headerItem.height + gap_px * 2, false);
         if (res) {
             placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
-            localMaxY = res.y + headerItem.height + gap_px*2;
+            localMaxY = res.y + headerItem.height + gap_px * 2;
         }
     }
 
     for (const item of itemPool) {
         let canRotate = !item.isSvg;
-        let res = packer.insert(item.width + gap_px*2, item.height + gap_px*2, canRotate);
-        
+        let res = packer.insert(item.width + gap_px * 2, item.height + gap_px * 2, canRotate);
+
         if (res) {
             let actualW = res.rotated ? item.height : item.width;
             let actualH = res.rotated ? item.width : item.height;
             placedLocally.push({ input: item.pixelData, rotated: res.rotated, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
-            if (res.y + actualH + gap_px*2 > localMaxY) {
-                localMaxY = res.y + actualH + gap_px*2;
+            if (res.y + actualH + gap_px * 2 > localMaxY) {
+                localMaxY = res.y + actualH + gap_px * 2;
             }
         } else {
             console.log(`     [AVISO] Ítem ${item.name} es demasiado grande para caber en este lienzo.`);
         }
     }
-    
+
     return { packer, placedLocally, localMaxY };
 }
 
 async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outDir) {
     const canvasHeight = Math.round(currentMaxY + (gap_px * 2));
     console.log(`\n  >> ALERTA MATEMÁTICA: Peso rebasado. Renderizando TIF anterior ${canvasCutIndex} para asegurar rendimiento.`);
-    
+
     // Procesar Rotaciones Físicas en Memoria antes de Componer
     const processedItems = await Promise.all(placedGlobalItems.map(async (pItem) => {
         let finalBuffer = pItem.input;
         if (pItem.rotated && !pItem.alreadyRotated) {
-            finalBuffer = await sharp(pItem.input).rotate(90, { background: {r:0,g:0,b:0,alpha:0} }).png().toBuffer();
+            finalBuffer = await sharp(pItem.input).rotate(90, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
             pItem.input = finalBuffer; // Cachear por si se reusa
             pItem.alreadyRotated = true;
         }
@@ -310,38 +310,49 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
             top: pItem.top
         };
     }));
-    
+
     const baseBuffer = await sharp({
         create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
         limitInputPixels: false
     }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
 
     const finalPath = path.join(outDir, `LONA_V3_CORTE_${canvasCutIndex}.tif`);
-    const maxBytes = config.maxSizeBytes || 204000000;
-    const step = config.downscaleStep || 0.05;
-    
-    let scale = 1.0;
-    let tiffBuffer;
-    let finalDpi = config.dpi || 300;
-    
-    while (true) {
-        let finalW = Math.round(maxW_px * scale);
-        let finalH = Math.round(canvasHeight * scale);
-        finalDpi = Math.round((config.dpi || 300) * scale);
-        
-        if (scale < 1.0) {
-            console.log(`     [~] Ajustando resolución a ${finalDpi} DPI (${Math.round(scale * 100)}%)...`);
+    const maxBytes = 204000000;
+    const maxPixels = maxBytes / 4;
+    const totalPixels = maxW_px * canvasHeight;
+
+    let baseDpi = config.dpi || 300;
+    let finalDpi = baseDpi;
+    let finalW = maxW_px;
+    let finalH = canvasHeight;
+    let finalScale = 1.0;
+
+    if (totalPixels > maxPixels) {
+        finalScale = Math.sqrt(maxPixels / totalPixels);
+        finalW = Math.round(maxW_px * finalScale);
+        finalH = Math.round(canvasHeight * finalScale);
+        finalDpi = Math.round(baseDpi * finalScale);
+
+        const originalMB = (totalPixels * 4) / (1024 * 1024);
+        if (originalMB > 450) {
+            console.error(`     [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a 205MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
+        } else {
+            console.log(`     [~] RAM Excede 205MB. Ajustando resolución a ${finalDpi} DPI (${Math.round(finalScale * 100)}%)...`);
         }
-        
-        tiffBuffer = await sharp(baseBuffer.data, { raw: baseBuffer.info })
-            .resize(finalW, finalH, { kernel: sharp.kernel.lanczos3, fastShrinkOnLoad: false })
-            .withMetadata({ density: finalDpi })
-            .tiff({ compression: 'lzw', squash: true })
-            .toBuffer();
-            
-        if (tiffBuffer.length <= maxBytes || scale <= 0.1) break;
-        scale -= step;
+    } else {
+        console.log(`     [~] Generando TIF a resolución real de ${finalDpi} DPI...`);
     }
+
+    let sharpProcess = sharp(baseBuffer.data, { raw: baseBuffer.info });
+
+    if (finalScale < 1.0) {
+        sharpProcess = sharpProcess.resize(finalW, finalH, { kernel: sharp.kernel.lanczos3, fastShrinkOnLoad: false });
+    }
+
+    const tiffBuffer = await sharpProcess
+        .withMetadata({ density: finalDpi })
+        .tiff({ compression: 'lzw', squash: true })
+        .toBuffer();
 
     fs.writeFileSync(finalPath, tiffBuffer);
     const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
@@ -356,7 +367,7 @@ export async function run() {
     clientOffset_px = cmToPx(1.0);
 
     console.log(`>> Pipeline V3 (Arquitectura Tri-Nivel) Iniciado >>\n`);
-    
+
     const inputConfig = path.resolve(config.inputFolder);
     let inDir, files;
 
@@ -382,7 +393,7 @@ export async function run() {
     if (files.length === 0) { console.log(`[!] No se encontraron .psd/.psb`); return; }
 
     const globalClients = new Map();
-    
+
     let processedFiles = 0;
     for (const file of files) {
         console.log(`  -> Diseccionando ${file}...`);
@@ -396,11 +407,11 @@ export async function run() {
                 console.log(`     (Omitiendo zona Plantilla detectada)`);
                 continue;
             }
-            
+
             // Client Folder
             const clientId = child.name.trim();
             const clientItemsArrays = globalClients.get(clientId) || { items: [], text: clientId, color: "#3b82f6", foundN: false }; // Default azul V3
-            
+
             // Nivel 1
             for (const level1Node of child.children) {
                 if (!level1Node.children) { // Capa suelta
@@ -412,7 +423,7 @@ export async function run() {
                     }
                     continue; // Rechazamos todo lo demás
                 }
-                
+
                 // Nivel 2: Tallas/Segmentos
                 for (const level2Node of level1Node.children) {
                     if (!level2Node.children) { // Nivel 2 Desacoplado: Es simple capa suelta
@@ -422,7 +433,7 @@ export async function run() {
                         }
                     } else { // Nivel 3: Es subcarpeta (Debemos colapsarlo para que no se desarme visualmente)
                         let rawNodes = [];
-                        const co = (n) => { if(n.children) n.children.forEach(co); else if(n.canvas || n.imageData) rawNodes.push(n); };
+                        const co = (n) => { if (n.children) n.children.forEach(co); else if (n.canvas || n.imageData) rawNodes.push(n); };
                         co(level2Node);
                         const nCluster = await mergeGroupNodesToItem(rawNodes);
                         if (nCluster) clientItemsArrays.items.push(nCluster);
@@ -444,47 +455,31 @@ export async function run() {
 
     console.log(`\n  >> Preparando Acomodación Asíncrona de ${globalClients.size} clientes...`);
 
-    let activePacker = new MaxRects(maxW_px, 9999999);
+    let activePacker = new MaxRects(maxW_px, 9999999999);
     let activePlacedItems = [];
     let currentMaxY = 0;
-    let lonaCorteIndex = 1;
-    const LIMIT = config.maxSizeBytes / (1024 * 1024);
-    
+
     let clientsProcessed = 0;
     let totalClients = globalClients.size;
-    
+
     for (const [clientId, info] of globalClients.entries()) {
         console.log(`     [·] Entrelazando topologías de ${clientId}...`);
-        
+
         info.items.push(await generateHeaderItem(clientId, info.text, info.color)); // 1 sola vez
-        
+
         const sim = packItems(info.items, activePacker);
         const tY = Math.max(currentMaxY, sim.localMaxY);
-        const estMB = estimateMB(maxW_px, tY);
-        
-        if (estMB > LIMIT && activePlacedItems.length > 0) {
-            await renderCanvas(activePlacedItems, currentMaxY, lonaCorteIndex, outDir);
-            activePacker = new MaxRects(maxW_px, 9999999);
-            activePlacedItems = [];
-            currentMaxY = 0;
-            lonaCorteIndex++;
-            
-            const freshSim = packItems(info.items, activePacker);
-            activePacker = freshSim.packer;
-            activePlacedItems = freshSim.placedLocally;
-            currentMaxY = freshSim.localMaxY;
-        } else {
-            activePacker = sim.packer;
-            activePlacedItems = activePlacedItems.concat(sim.placedLocally);
-            currentMaxY = tY;
-        }
-        
+
+        activePacker = sim.packer;
+        activePlacedItems = activePlacedItems.concat(sim.placedLocally);
+        currentMaxY = tY;
+
         clientsProcessed++;
         console.log(`##PROGRESS:${Math.round(50 + ((clientsProcessed / totalClients) * 50))}`);
     }
 
     if (activePlacedItems.length > 0) {
-        await renderCanvas(activePlacedItems, currentMaxY, lonaCorteIndex, outDir);
+        await renderCanvas(activePlacedItems, currentMaxY, 1, outDir);
     }
     console.log(`>> Arquitectura de Renderización Completada con Éxito. >>`);
 }
