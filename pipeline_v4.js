@@ -420,7 +420,7 @@ export async function run() {
                 }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
 
                 let finalScale = 1.0;
-                const maxBytes = 204000000;
+                const maxBytes = 283115520;
                 const maxPixels = maxBytes / 4;
                 const totalPixels = maxW_px * canvasHeight;
 
@@ -437,9 +437,9 @@ export async function run() {
 
                     const originalMB = (totalPixels * 4) / (1024 * 1024);
                     if (originalMB > 450) {
-                        console.error(`       [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a 205MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
+                        console.error(`       [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a 280MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
                     } else {
-                        console.log(`       [~] RAM Excede 205MB. Reduciendo píxeles y bajando a ${finalDpi} DPI para mantener medidas físicas intactas.`);
+                        console.log(`       [~] RAM Excede 280MB. Reduciendo píxeles y bajando a ${finalDpi} DPI para mantener medidas físicas intactas.`);
                     }
                 } else {
                     console.log(`       [~] Generando TIF a resolución real de ${finalDpi} DPI...`);
