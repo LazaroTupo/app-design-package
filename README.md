@@ -1,4 +1,4 @@
-# 🏭 Motor de Empaquetado Industrial para Plotter (PSD/PSB a TIF)
+# Motor de Empaquetado Industrial para Plotter (PSD/PSB a TIF)
 
 Este proyecto contiene un conjunto de algoritmos de **Bin Packing de Alta Eficiencia** diseñados específicamente para el entorno textil industrial. Su objetivo es leer archivos crudos de Photoshop (`.psd`, `.psb`) que contienen múltiples pedidos desordenados, diseccionarlos quirúrgicamente capa por capa, agruparlos inteligentemente y acomodarlos ("entrelatarlos") minimizando el desperdicio de lona en rollos de **57cm** (o el ancho configurable).
 
@@ -6,7 +6,7 @@ El proyecto actualmente aloja los dos motores definitivos: **Pipeline V3** (Arch
 
 ---
 
-## 🏗️ La Arquitectura "Tri-Nivel" (Estructura de Photoshop Exigida)
+## La Arquitectura "Tri-Nivel" (Estructura de Photoshop Exigida)
 
 Para que el algoritmo funcione y no fragmente el arte de manera errónea, el archivo de Photoshop debe seguir reglas jerárquicas muy específicas. El escáner buscará exhaustivamente **3 niveles** dentro del archivo (omitiendo automáticamente cualquier carpeta llamada `PLANTILLA`):
 
@@ -17,14 +17,14 @@ En el primer nivel se esperan carpetas con el nombre del cliente (o número de c
 
 ### Nivel 2: Prendas Individuales (Desacople)
 Dentro de la carpeta del cliente pueden venir prendas sueltas o subcarpetas de Tallas (ej. `TALLA M`). 
-- **La magia del Nivel 2:** Cualquier capa de dibujo rastrerizada que el script encuentre aquí será **desacoplada**. Pasará a ser una pieza tridimensional libre. Esto permite que el algoritmo rote y meta piezas pequeñas (como mangas y cuellos) dentro de los grandes huecos irregulares que dejan las piezas enormes (como pechos o espaldas), logrando una densidad de empaquetado insuperable.
+- **La magia del Nivel 2:** Cualquier capa de dibujo rastrerizada que el script encuentre aquí será **desacoplada**. Pasará a ser una pieza tridimensional libre. Esto permite que el algoritmo rote y meta piezas pequeñas (como mangas y cuellos) dentro de los grandes huecos irregulares que dejan las piezas enormes (como pechos o espaldas), logrando una densidad de empaquetado.
 
 ### Nivel 3: Grupos Inamovibles (Sub-Carpetas dentro de Tallas)
 Si dentro de la `TALLA M` hay una carpeta extra que adentro contiene 4 o 5 capas (por ejemplo, un escudo conformado por un texto, una estrella y un fondo), el algoritmo **bloquea esa carpeta**. Combinará los píxeles de todos sus elementos visuales en la memoria RAM y formará una sola "roca" unitaria para que nunca sea desperdigada por el algoritmo, preservando la integridad del diseño.
 
 ---
 
-## 🧠 Características Centrales del Algoritmo
+## Características Centrales del Algoritmo
 
 1. **Testeo Inteligente de Rotación Geométrica:**
    Cada vez que el empaquetador "Tetris" intenta insertar una prenda o grupo en la lona, hace una simulación física: evalúa cómo cabe de forma normal, y cómo cabe rotada exactamente a **90 Grados**. El código compara ambas opciones y escoge autónomamente la postura matemática que "gaste menos milímetros de altura en la tela".
@@ -38,7 +38,7 @@ Si dentro de la `TALLA M` hay una carpeta extra que adentro contiene 4 o 5 capas
 
 ---
 
-## 🚀 Uso de los Pipilines
+## Uso de los Pipilines
 
 ### Opción A: Pipeline V3 (El Mosaico Global)
 ```bash
@@ -58,7 +58,7 @@ El motor V4 omite la mezcla global del V3 para generar limpieza absoluta en el f
 
 ---
 
-## ⚙️ Modificación de Configuraciones
+## Modificación de Configuraciones
 
 El archivo `config.json` gobierna las variables del universo tridimensional. Si el taller cambia el ancho de la londa o se calibra usando densidades en puntos diferidas, modifique este archivo y los milímetros computados por ambos scripts reaccionarán inmediatamente.
 
@@ -74,7 +74,7 @@ El archivo `config.json` gobierna las variables del universo tridimensional. Si 
 
 ---
 
-## 🛠️ Guía de Desarrollo y Compilación
+## Guía de Desarrollo y Compilación
 
 ### Requisitos previos
 - [Node.js](https://nodejs.org/) v18 o superior
