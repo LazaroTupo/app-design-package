@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,39 +9,164 @@
     <!-- Google Fonts inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
 </head>
+
 <body>
+
+    <!-- ═══════════════════════════════════════════════════ -->
+    <!--  MODAL DE CONFIGURACIÓN (panel lateral)            -->
+    <!-- ═══════════════════════════════════════════════════ -->
+    <div class="settings-overlay" id="settings-overlay"></div>
+    <aside class="settings-panel" id="settings-panel">
+        <div class="settings-header">
+            <h2>Configuración del Motor</h2>
+            <button class="close-settings-btn" id="close-settings-btn" title="Cerrar">✕</button>
+        </div>
+
+        <div class="settings-body">
+
+            <section class="settings-section">
+                <h3>Resolución y Dimensiones</h3>
+
+                <div class="setting-row">
+                    <label for="cfg-dpi">
+                        DPI de salida
+                        <span class="setting-hint">Puntos por pulgada del TIF exportado. Estándar impresión: 300</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-dpi" min="72" max="1200" step="1" />
+                        <span class="unit">dpi</span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="cfg-source-dpi">
+                        DPI de origen (PSD)
+                        <span class="setting-hint">Resolución nativa de tus archivos Photoshop. Normalmente 72</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-source-dpi" min="72" max="600" step="1" />
+                        <span class="unit">dpi</span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="cfg-max-width">
+                        Ancho máximo de lona
+                        <span class="setting-hint">Ancho físico del rollo de tela del plotter</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-max-width" min="10" max="350" step="0.5" />
+                        <span class="unit">cm</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <h3>Empaquetado</h3>
+
+                <div class="setting-row">
+                    <label for="cfg-gap">
+                        Separación entre piezas
+                        <span class="setting-hint">Margen mínimo entre cada retazo de tela</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-gap" min="0" max="10" step="0.1" />
+                        <span class="unit">cm</span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="cfg-header-height">
+                        Alto de cabecera
+                        <span class="setting-hint">Altura de la franja de identificación del pedido</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-header-height" min="1" max="20" step="0.5" />
+                        <span class="unit">cm</span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="cfg-max-size">
+                        Tamaño máximo por TIF
+                        <span class="setting-hint">Límite en MB antes de cortar un nuevo TIF (Pipeline V3)</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-max-size" min="1" max="4096" step="1" />
+                        <span class="unit">MB</span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="cfg-downscale">
+                        Paso de reducción de escala
+                        <span class="setting-hint">Factor de reducción incremental cuando la RAM se satura
+                            (0.01–0.20)</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-downscale" min="0.01" max="0.20" step="0.01" />
+                        <span class="unit">ratio</span>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <div class="settings-footer">
+            <button class="settings-reset-btn" id="settings-reset-btn" title="Restaurar por defecto">🔄</button>
+            <button class="settings-cancel-btn" id="settings-cancel-btn">Cancelar</button>
+            <button class="settings-save-btn" id="settings-save-btn">Guardar cambios</button>
+        </div>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════════════ -->
+    <!--  CONTENIDO PRINCIPAL                               -->
+    <!-- ═══════════════════════════════════════════════════ -->
     <div class="container">
-        
+
         <header>
-            <div class="logo">🏭</div>
-            <h1>Motor V4 Industrial</h1>
-            <p>Empaquetador de retazos de alta densidad por cliente</p>
+            <h1>Empaquetador de Diseños</h1>
+            <p>Empaqueta diseños de clientes de manera eficiente y rápida</p>
         </header>
 
         <main>
             <div class="action-card">
                 <div class="card-content">
-                    <h2>Configuración de Rutas</h2>
-                    <p>Elige tu archivo original o la carpeta entera de trabajo, y la ubicación de destino. Estas rutas se guardarán automáticamente para la próxima vez.</p>
-                    
+                    <div class="card-title-row">
+                        <h2>Configuración de Rutas</h2>
+                        <button class="settings-trigger-btn" id="open-settings-btn"
+                            title="Abrir configuración del motor">
+                            ⚙️ Ajustes del motor
+                        </button>
+                    </div>
+                    <p>Elige tu archivo original o la carpeta entera de trabajo, y la ubicación de destino.</p>
+
                     <div class="path-selector">
                         <label>Origen de los Diseños:</label>
                         <div class="input-group">
-                            <input type="text" id="input-path-display" readonly placeholder="Selecciona archivos o una carpeta..." />
-                            <button id="select-input-dir-btn" class="secondary-btn" title="Elige una carpeta — procesará todos los PSB/PSD que contenga">📁 Carpeta</button>
-                            <button id="select-input-files-btn" class="secondary-btn" title="Elige uno o varios archivos específicos (Ctrl+clic para seleccionar múltiples)">📄 Archivo(s)</button>
+                            <input type="text" id="input-path-display" readonly
+                                placeholder="Selecciona archivos o una carpeta..." />
+                            <button id="select-input-dir-btn" class="secondary-btn"
+                                title="Elige una carpeta — procesará todos los PSB/PSD que contenga">📁 Carpeta</button>
+                            <button id="select-input-files-btn" class="secondary-btn"
+                                title="Elige uno o varios archivos específicos (Ctrl+clic para seleccionar múltiples)">📄
+                                Archivo(s)</button>
                         </div>
                         <small id="input-hint" style="color:#64748b; font-size:0.75rem; margin-top:4px; display:block">
-                            Sin selección específica → procesará todos los PSB/PSD de la carpeta
+                            Sin configurar — selecciona una carpeta o archivos
                         </small>
                     </div>
 
                     <div class="path-selector">
                         <label>Carpeta de Destino (TIFs):</label>
                         <div class="input-group">
-                            <input type="text" id="output-path-display" readonly placeholder="Cargando ruta..." />
+                            <input type="text" id="output-path-display" readonly
+                                placeholder="Selecciona carpeta de salida..." />
                             <button id="select-output-btn" class="secondary-btn">Examinar...</button>
                         </div>
+                        <small style="color:#64748b; font-size:0.75rem; margin-top:4px; display:block">
+                            Carpeta de destino de los archivos TIF
+                        </small>
                     </div>
 
                     <button id="run-btn" class="primary-btn mt-4">INICIAR ALGORITMO</button>
@@ -59,18 +185,16 @@
 
             <div class="console-wrapper">
                 <div class="console-header">
-                    <span>Terminal de Topología</span>
-                    <div class="dots"><i></i><i></i><i></i></div>
+                    <span>Registro de Actividad</span>
                 </div>
                 <div class="console-body" id="console-output">
-                    <!-- Logs simulados aquí -->
-                    <div class="log-entry sys">>> Sistema de Interfaz Activo >></div>
                 </div>
             </div>
         </main>
-        
+
     </div>
 
     <script src="renderer.js"></script>
 </body>
+
 </html>

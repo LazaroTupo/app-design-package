@@ -5,9 +5,12 @@
   "main": "main.js",
   "type": "module",
   "scripts": {
-    "start": "node --max-old-space-size=6144 pipeline_v4.js",
+    "start": "node --max-old-space-size=6144 pipeline_separado.js",
+    "start:unificado": "node --max-old-space-size=6144 pipeline_unificado.js",
     "gui": "electron .",
-    "build": "electron-builder --win"
+    "build": "electron-builder --win",
+    "build:linux": "electron-builder --linux",
+    "build:all": "electron-builder --win --linux"
   },
   "build": {
     "npmRebuild": false,
@@ -20,6 +23,12 @@
       "target": [
         "portable"
       ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Graphics"
     }
   },
   "dependencies": {

@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     selectInputFiles: () => ipcRenderer.invoke('select-input-files'),
     selectOutput: () => ipcRenderer.invoke('select-output'),
     onConsoleMsg: (callback) => ipcRenderer.on('console-msg', (_event, value) => callback(value)),
-    onConsoleError: (callback) => ipcRenderer.on('console-error', (_event, value) => callback(value))
+    onConsoleError: (callback) => ipcRenderer.on('console-error', (_event, value) => callback(value)),
+    saveConfig: (updates) => ipcRenderer.invoke('save-config', updates)
 });

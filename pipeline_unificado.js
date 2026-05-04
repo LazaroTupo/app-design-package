@@ -4,7 +4,7 @@ import { createRequire } from 'module';
 import { createCanvas } from '@napi-rs/canvas';
 import sharp from 'sharp';
 import { fileURLToPath } from 'url';
-import { app } from 'electron';
+import { readConfig } from './config-path.js';  // cross-platform: Electron + Node CLI
 
 const require = createRequire(import.meta.url);
 const { readPsd, initializeCanvas } = require('ag-psd');
@@ -316,8 +316,8 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
         limitInputPixels: false
     }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
 
-    const finalPath = path.join(outDir, `LONA_V3_CORTE_${canvasCutIndex}.tif`);
-    const maxBytes = 204000000;
+    const finalPath = path.join(outDir, `LONA_UNIFICADO_CORTE_${canvasCutIndex}.tif`);
+    const maxBytes = config.maxSizeMB * 1024 * 1024;
     const maxPixels = maxBytes / 4;
     const totalPixels = maxW_px * canvasHeight;
 
@@ -327,6 +327,7 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
     let finalH = canvasHeight;
     let finalScale = 1.0;
 
+    const maxMBLabel = Math.round(maxBytes / (1024 * 1024));
     if (totalPixels > maxPixels) {
         finalScale = Math.sqrt(maxPixels / totalPixels);
         finalW = Math.round(maxW_px * finalScale);
@@ -335,9 +336,9 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
 
         const originalMB = (totalPixels * 4) / (1024 * 1024);
         if (originalMB > 450) {
-            console.error(`     [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a 205MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
+            console.error(`     [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a ${maxMBLabel}MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
         } else {
-            console.log(`     [~] RAM Excede 205MB. Ajustando resolución a ${finalDpi} DPI (${Math.round(finalScale * 100)}%)...`);
+            console.log(`     [~] RAM Excede ${maxMBLabel}MB. Ajustando resolución a ${finalDpi} DPI (${Math.round(finalScale * 100)}%)...`);
         }
     } else {
         console.log(`     [~] Generando TIF a resolución real de ${finalDpi} DPI...`);
@@ -356,17 +357,16 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
 
     fs.writeFileSync(finalPath, tiffBuffer);
     const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
-    console.log(`  [ÉXITO] Lona física guardada: LONA_V3_CORTE_${canvasCutIndex}.tif (${mb} MB a ${finalDpi} DPI)`);
+    console.log(`  [ÉXITO] Lona física guardada: LONA_UNIFICADO_CORTE_${canvasCutIndex}.tif (${mb} MB a ${finalDpi} DPI)`);
 }
 
 export async function run() {
-    const configPath = path.join(app.getPath('userData'), 'config.json');
-    config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    config = readConfig();
     maxW_px = cmToPx(config.maxWidthCm);
     gap_px = cmToPx(1.0);
     clientOffset_px = cmToPx(1.0);
 
-    console.log(`>> Pipeline V3 (Arquitectura Tri-Nivel) Iniciado >>\n`);
+    console.log(`>> Pipeline Unificado (Arquitectura Tri-Nivel) Iniciado >>\n`);
 
     const inputConfig = path.resolve(config.inputFolder);
     let inDir, files;

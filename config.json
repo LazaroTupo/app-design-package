@@ -3,11 +3,10 @@
   "sourceDpi": 72,
   "maxWidthCm": 57,
   "gapCm": 1,
-  "maxSizeBytes": 204000000,
-  "inputFolder": "./inputs",
+  "maxSizeMB": 270,
+  "inputFolder": "",
   "inputFiles": [],
-  "outputFolder": "./outputs",
+  "outputFolder": "",
   "headerHeightCm": 5,
-  "downscaleStep": 0.05,
-  "clasificacion": "Provincia"
+  "downscaleStep": 0.05
 }
