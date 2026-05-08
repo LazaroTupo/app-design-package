@@ -5,8 +5,8 @@
   "main": "main.js",
   "type": "module",
   "scripts": {
-    "start": "node --max-old-space-size=6144 pipeline_separado.js",
-    "start:unificado": "node --max-old-space-size=6144 pipeline_unificado.js",
+    "start": "node --max-old-space-size=6144 empaquetado_separado.js",
+    "start:unificado": "node --max-old-space-size=6144 empaquetado_unificado.js",
     "gui": "electron .",
     "build": "electron-builder --win",
     "build:linux": "electron-builder --linux",
