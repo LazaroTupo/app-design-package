@@ -292,32 +292,12 @@ function packItems(items, initialPacker) {
     return { packer, placedLocally, localMaxY };
 }
 
-async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outDir) {
+async function renderCanvas(placedGlobalItems, currentMaxY, clientId, outDir) {
     const canvasHeight = Math.round(currentMaxY + (gap_px * 2));
-    console.log(`\n  >> ALERTA MATEMÁTICA: Peso rebasado. Renderizando TIF anterior ${canvasCutIndex} para asegurar rendimiento.`);
-
-    // Procesar Rotaciones Físicas en Memoria antes de Componer
-    const processedItems = await Promise.all(placedGlobalItems.map(async (pItem) => {
-        let finalBuffer = pItem.input;
-        if (pItem.rotated && !pItem.alreadyRotated) {
-            finalBuffer = await sharp(pItem.input).rotate(90, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-            pItem.input = finalBuffer; // Cachear por si se reusa
-            pItem.alreadyRotated = true;
-        }
-        return {
-            input: finalBuffer,
-            left: pItem.left,
-            top: pItem.top
-        };
-    }));
-
-    const baseBuffer = await sharp({
-        create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
-        limitInputPixels: false
-    }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
-
-    const finalPath = path.join(outDir, `LONA_UNIFICADO_CORTE_${canvasCutIndex}.tif`);
-    const maxBytes = config.maxSizeMB * 1024 * 1024;
+    
+    // CALCULAR ESCALA DE REDUCCIÓN ANTES DE CREAR LA LONA
+    const configMB = config.maxSizeMB || (config.maxSizeBytes ? config.maxSizeBytes / (1024*1024) : 270);
+    const maxBytes = configMB * 1024 * 1024;
     const maxPixels = maxBytes / 4;
     const totalPixels = maxW_px * canvasHeight;
 
@@ -336,7 +316,7 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
 
         const originalMB = (totalPixels * 4) / (1024 * 1024);
         if (originalMB > 450) {
-            console.error(`     [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a ${maxMBLabel}MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
+            console.warn(`     [ALERTA] La lona original superaría los ${Math.round(originalMB)}MB en RAM. Reduciéndola internamente al ${Math.round(finalScale*100)}% (${finalDpi} DPI) para evitar un crasheo de memoria.`);
         } else {
             console.log(`     [~] RAM Excede ${maxMBLabel}MB. Ajustando resolución a ${finalDpi} DPI (${Math.round(finalScale * 100)}%)...`);
         }
@@ -344,11 +324,49 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
         console.log(`     [~] Generando TIF a resolución real de ${finalDpi} DPI...`);
     }
 
-    let sharpProcess = sharp(baseBuffer.data, { raw: baseBuffer.info });
+    // Procesar Rotaciones y Escalas Físicas individualmente ANTES de componer
+    const processedItems = await Promise.all(placedGlobalItems.map(async (pItem) => {
+        let finalBuffer = pItem.input;
+        
+        if ((pItem.rotated && !pItem.alreadyRotated) || finalScale < 1.0) {
+            const metadata = await sharp(finalBuffer).metadata();
+            const baseW = metadata.width;
+            const baseH = metadata.height;
+            
+            let sharpInst = sharp(finalBuffer);
+            if (pItem.rotated && !pItem.alreadyRotated) {
+                sharpInst = sharpInst.rotate(90, { background: { r: 0, g: 0, b: 0, alpha: 0 } });
+            }
+            
+            if (finalScale < 1.0) {
+                const newW = Math.max(1, Math.round((pItem.rotated ? baseH : baseW) * finalScale));
+                const newH = Math.max(1, Math.round((pItem.rotated ? baseW : baseH) * finalScale));
+                sharpInst = sharpInst.resize(newW, newH, { kernel: sharp.kernel.lanczos3 });
+            }
+            
+            finalBuffer = await sharpInst.png().toBuffer();
+            if (pItem.rotated) pItem.alreadyRotated = true; // Cachear
+            if (finalScale < 1.0) pItem.input = finalBuffer; // Cachear si se reduce
+        }
+        
+        return {
+            input: finalBuffer,
+            left: Math.round(pItem.left * finalScale),
+            top: Math.round(pItem.top * finalScale)
+        };
+    }));
 
-    if (finalScale < 1.0) {
-        sharpProcess = sharpProcess.resize(finalW, finalH, { kernel: sharp.kernel.lanczos3, fastShrinkOnLoad: false });
-    }
+    // CREAR LA LONA BASE DIRECTAMENTE EN SU TAMAÑO REDUCIDO
+    // (Esto evita el ERR_MEMORY_ALLOCATION_FAILED)
+    const baseBuffer = await sharp({
+        create: { width: finalW, height: finalH, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
+        limitInputPixels: false
+    }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
+
+    let safeName = clientId.replace(/[\/\?<>\\:\*\|"]/g, '-').trim();
+    const finalPath = path.join(outDir, `${safeName}_UNIFICADO.tif`);
+
+    let sharpProcess = sharp(baseBuffer.data, { raw: baseBuffer.info });
 
     const tiffBuffer = await sharpProcess
         .withMetadata({ density: finalDpi })
@@ -357,7 +375,7 @@ async function renderCanvas(placedGlobalItems, currentMaxY, canvasCutIndex, outD
 
     fs.writeFileSync(finalPath, tiffBuffer);
     const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
-    console.log(`  [ÉXITO] Lona física guardada: LONA_UNIFICADO_CORTE_${canvasCutIndex}.tif (${mb} MB a ${finalDpi} DPI)`);
+    console.log(`  [ÉXITO] Lona física guardada: ${safeName}_UNIFICADO.tif (${mb} MB a ${finalDpi} DPI)`);
 }
 
 export async function run() {
@@ -455,10 +473,6 @@ export async function run() {
 
     console.log(`\n  >> Preparando Acomodación Asíncrona de ${globalClients.size} clientes...`);
 
-    let activePacker = new MaxRects(maxW_px, 9999999999);
-    let activePlacedItems = [];
-    let currentMaxY = 0;
-
     let clientsProcessed = 0;
     let totalClients = globalClients.size;
 
@@ -467,20 +481,15 @@ export async function run() {
 
         info.items.push(await generateHeaderItem(clientId, info.text, info.color)); // 1 sola vez
 
+        let activePacker = new MaxRects(maxW_px, 9999999999);
         const sim = packItems(info.items, activePacker);
-        const tY = Math.max(currentMaxY, sim.localMaxY);
-
-        activePacker = sim.packer;
-        activePlacedItems = activePlacedItems.concat(sim.placedLocally);
-        currentMaxY = tY;
+        
+        await renderCanvas(sim.placedLocally, sim.localMaxY, clientId, outDir);
 
         clientsProcessed++;
         console.log(`##PROGRESS:${Math.round(50 + ((clientsProcessed / totalClients) * 50))}`);
     }
 
-    if (activePlacedItems.length > 0) {
-        await renderCanvas(activePlacedItems, currentMaxY, 1, outDir);
-    }
     console.log(`>> Arquitectura de Renderización Completada con Éxito. >>`);
 }
 

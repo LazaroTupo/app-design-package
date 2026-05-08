@@ -105,12 +105,17 @@ window.electronAPI.onConsoleMsg((msg) => {
     let type = '';
     if (msg.includes('[OK]') || msg.includes('[ÉXITO]')) type = 'success';
     if (msg.includes('[AVISO]')) type = 'error';
+    if (msg.includes('[ALERTA]')) type = 'warning';
     if (msg.includes('>>')) type = 'sys';
     appendLog(msg, type);
 });
 
 window.electronAPI.onConsoleError((msg) => {
-    appendLog(msg, 'error');
+    if (msg.includes('[ALERTA]')) {
+        appendLog(msg, 'warning');
+    } else {
+        appendLog(msg, 'error');
+    }
 });
 
 runBtn.addEventListener('click', async () => {
@@ -203,6 +208,7 @@ const cfgFields = {
     gapCm:         document.getElementById('cfg-gap'),
     headerHeightCm:document.getElementById('cfg-header-height'),
     maxSizeBytes:  document.getElementById('cfg-max-size'),      // ahora almacena MB directamente
+    nodeRam:       document.getElementById('cfg-node-ram'),
     downscaleStep: document.getElementById('cfg-downscale')
 };
 
@@ -216,6 +222,7 @@ function openSettings() {
         cfgFields.headerHeightCm.value = cfg.headerHeightCm ?? 5;
         // maxSizeMB se almacena directamente en MB
         cfgFields.maxSizeBytes.value   = cfg.maxSizeMB ?? 270;
+        cfgFields.nodeRam.value        = cfg.nodeRamMB ?? 6144;
         cfgFields.downscaleStep.value  = cfg.downscaleStep  ?? 0.05;
     });
 
@@ -268,6 +275,7 @@ settingsSaveBtn.addEventListener('click', async () => {
         gapCm:          { min: 0, max: 10 },
         headerHeightCm: { min: 1, max: 20 },
         maxSizeMB:      { min: 10, max: 4096 }, // Min 10MB para evitar bucles infinitos
+        nodeRamMB:      { min: 2048, max: 16384 },
         downscaleStep:  { min: 0.01, max: 0.20 }
     };
 
@@ -278,6 +286,7 @@ settingsSaveBtn.addEventListener('click', async () => {
         gapCm:          clamp(Number(cfgFields.gapCm.value), limits.gapCm.min, limits.gapCm.max),
         headerHeightCm: clamp(Number(cfgFields.headerHeightCm.value), limits.headerHeightCm.min, limits.headerHeightCm.max),
         maxSizeMB:      clamp(Number(cfgFields.maxSizeBytes.value), limits.maxSizeMB.min, limits.maxSizeMB.max),
+        nodeRamMB:      clamp(Number(cfgFields.nodeRam.value), limits.nodeRamMB.min, limits.nodeRamMB.max),
         downscaleStep:  clamp(Number(cfgFields.downscaleStep.value), limits.downscaleStep.min, limits.downscaleStep.max)
     };
 
@@ -288,6 +297,7 @@ settingsSaveBtn.addEventListener('click', async () => {
     cfgFields.gapCm.value          = updates.gapCm;
     cfgFields.headerHeightCm.value = updates.headerHeightCm;
     cfgFields.maxSizeBytes.value   = updates.maxSizeMB;
+    cfgFields.nodeRam.value        = updates.nodeRamMB;
     cfgFields.downscaleStep.value  = updates.downscaleStep;
 
     await window.electronAPI.saveConfig(updates);

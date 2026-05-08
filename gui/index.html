@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Empaquetador ConAmorMarket</title>
+    <title>Empaquetador de Diseños</title>
     <link rel="stylesheet" href="style.css">
     <!-- Google Fonts inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -113,11 +113,22 @@
 
                 <div class="setting-row">
                     <label for="cfg-max-size">
-                        Tamaño máximo
-                        <span class="setting-hint">Límite por TIF generado</span>
+                        Tamaño de Lona
+                        <span class="setting-hint">Tamaño máximo en MB de cada lona (cortar/encoger)</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-max-size" min="1" max="4096" step="1" />
+                        <span class="unit">MB</span>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <label for="cfg-node-ram">
+                        Tamaño limite de archivo
+                        <span class="setting-hint">Memoria máxima para cargar PSDs gigantes</span>
+                    </label>
+                    <div class="setting-control">
+                        <input type="number" id="cfg-node-ram" min="2048" max="16384" step="512" value="6144" />
                         <span class="unit">MB</span>
                     </div>
                 </div>
@@ -166,7 +177,7 @@
                     <line x1="12" y1="22.08" x2="12" y2="12"></line>
                 </svg>
             </div>
-            <h1>Empaquetador ConAmorMarket</h1>
+            <h1>Empaquetador de Diseños</h1>
             <p>Automatización de empaquetado de diseños y generación de archivos para producción</p>
         </header>
 
@@ -203,26 +214,52 @@
 
                     <div class="pipeline-selector-wrapper mb-4">
                         <div class="segmented-control" style="margin-bottom: 0.5rem;">
-                        <input type="radio" name="pipeline-type" id="pipe-unificado" value="unificado" checked>
-                        <label for="pipe-unificado" class="segment" title="Procesa todos los pedidos en un solo archivo final">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-                            <span>Unificado</span>
-                        </label>
+                            <input type="radio" name="pipeline-type" id="pipe-unificado" value="unificado" checked>
+                            <label for="pipe-unificado" class="segment"
+                                title="Procesa todos los pedidos en un solo archivo final">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <rect width="18" height="18" x="3" y="3" rx="2" />
+                                    <path d="M3 9h18" />
+                                    <path d="M9 21V9" />
+                                </svg>
+                                <span>Unificado</span>
+                            </label>
 
-                        <input type="radio" name="pipeline-type" id="pipe-separado" value="separado">
-                        <label for="pipe-separado" class="segment" title="Procesa y separa los diseños en archivos individuales">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
-                            <span>Separado</span>
-                        </label>
+                            <input type="radio" name="pipeline-type" id="pipe-separado" value="separado">
+                            <label for="pipe-separado" class="segment"
+                                title="Procesa y separa los diseños en archivos individuales">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+                                    <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+                                    <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+                                    <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+                                </svg>
+                                <span>Separado</span>
+                            </label>
 
-                        <input type="radio" name="pipeline-type" id="pipe-pormayor" value="pormayor">
-                        <label for="pipe-pormayor" class="segment" title="Procesa y duplica diseños al por mayor en archivos separados">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h.01"/><path d="M17 7h.01"/><path d="M7 17h.01"/><path d="M17 17h.01"/></svg>
-                            <span>Por Mayor</span>
-                        </label>
+                            <input type="radio" name="pipeline-type" id="pipe-pormayor" value="pormayor">
+                            <label for="pipe-pormayor" class="segment"
+                                title="Procesa y duplica diseños al por mayor en archivos separados">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <rect width="18" height="18" x="3" y="3" rx="2" />
+                                    <path d="M7 7h.01" />
+                                    <path d="M17 7h.01" />
+                                    <path d="M7 17h.01" />
+                                    <path d="M17 17h.01" />
+                                </svg>
+                                <span>Por Mayor</span>
+                            </label>
                         </div>
-                        <p id="pipeline-desc" class="field-desc" style="margin-top: 0; font-size: 0.8rem; text-align: center;">
-                            Fuerza todos los pedidos en una sola lona gigante (reduce DPI automáticamente si excede la RAM máxima).
+                        <p id="pipeline-desc" class="field-desc"
+                            style="margin-top: 0; font-size: 0.8rem; text-align: center;">
+                            Fuerza todos los pedidos en una sola lona gigante (reduce DPI automáticamente si excede la
+                            RAM máxima).
                         </p>
                     </div>
 

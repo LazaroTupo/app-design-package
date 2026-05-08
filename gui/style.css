@@ -19,6 +19,7 @@
     /* Semantic colors, kept muted to match minimalist style */
     --success: #10b981;
     --error: #ef4444;
+    --warning: #f59e0b;
     --sys: #8b5cf6;
 }
 
@@ -401,6 +402,7 @@ main {
 .log-entry { margin-bottom: 0.25rem; }
 .log-entry.sys { color: var(--text-primary); opacity: 0.8; }
 .log-entry.error { color: var(--error); }
+.log-entry.warning { color: var(--warning); }
 .log-entry.success { color: var(--success); }
 
 /* Custom Scrollbar */

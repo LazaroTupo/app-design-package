@@ -23,8 +23,8 @@ let mainWindow;
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1000,
-        height: 880,
-        title: "Empaquetador",
+        height: 940,
+        title: "Empaquetador de Diseños",
         backgroundColor: '#0f172a', // Tailwind slate-900 oscuro
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -190,7 +190,7 @@ ipcMain.handle('save-config', (_, updates) => {
     try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) { }
 
     // Mergear solo los campos que vienen del panel (no tocar rutas)
-    const allowed = ['dpi', 'sourceDpi', 'maxWidthCm', 'gapCm', 'maxSizeMB', 'headerHeightCm', 'downscaleStep', 'pipelineType'];
+    const allowed = ['dpi', 'sourceDpi', 'maxWidthCm', 'gapCm', 'maxSizeMB', 'headerHeightCm', 'downscaleStep', 'pipelineType', 'nodeRamMB'];
     for (const key of allowed) {
         if (updates[key] !== undefined) cfg[key] = updates[key];
     }

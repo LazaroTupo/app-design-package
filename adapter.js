@@ -24,8 +24,9 @@ export function executePipeline() {
         console.log(`=== INICIANDO ADAPTADOR DE EJECUCIÓN (${targetPipeline}) ===`);
         
         const pipelinePath = path.join(__dirname, targetPipeline);
+        const nodeRam = config.nodeRamMB || 6144;
         const child = fork(pipelinePath, [], {
-            execArgv: ['--max-old-space-size=6144'],
+            execArgv: [`--max-old-space-size=${nodeRam}`],
             silent: true, // Permite interceptar stdout/stderr
             env: {
                 ...process.env,

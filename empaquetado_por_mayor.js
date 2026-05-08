@@ -231,8 +231,12 @@ class MaxRects {
 }
 
 function packItems(items) {
-    // Modo Unificado Forzoso: No hay límite de tamaño (splitHeight gigante)
-    const splitHeight = 9999999999;
+    // Calculamos el alto máximo permitido por la RAM configurada (maxSizeMB)
+    const configMB = config.maxSizeMB || (config.maxSizeBytes ? config.maxSizeBytes / (1024*1024) : 270);
+    const maxBytes = configMB * 1024 * 1024;
+    const maxPixels = maxBytes / 4;
+    let splitHeight = Math.floor(maxPixels / maxW_px);
+    if (splitHeight < 5000) splitHeight = 5000; // Limite de seguridad mínimo
 
     let canvases = [];
     let placedLocally = [];
@@ -351,7 +355,6 @@ export async function run() {
                 processedClients++;
                 const clientIdRaw = child.name.trim();
                 
-                // Extraer cantidad del nombre (ej. "L TALLA (5 VECES)" o "(5veces)")
                 let quantity = 1;
                 const match = clientIdRaw.match(/\((\d+)\s*veces?\)/i);
                 let clientId = clientIdRaw;
@@ -359,6 +362,8 @@ export async function run() {
                     quantity = parseInt(match[1], 10);
                     // Limpiar el nombre para que el archivo final quede limpio
                     clientId = clientIdRaw.replace(match[0], '').trim();
+                } else {
+                    console.warn(`     [ALERTA] No se encontró el indicador '(X veces)' en '${clientIdRaw}'. Se procesará 1 sola vez por defecto.`);
                 }
 
                 let clientCache = { items: [], text: clientId, color: "#3b82f6", foundN: false, quantity: quantity };
@@ -413,72 +418,48 @@ export async function run() {
                 const canvases = packItems(duplicatedItems);
 
                 let safeName = clientId.replace(/[\/\?<>\\:\*\|"]/g, '-').trim();
-                console.log(`     [·] Procesando TIF Único para Cliente [${clientCache.text}]...`);
+                console.log(`     [·] Procesando ${canvases.length} TIF(s) para Cliente [${clientCache.text}] (Duplicado x${clientCache.quantity})...`);
 
-                const simulation = canvases[0]; // Solo habrá un canvas
-                const canvasHeight = Math.round(simulation.localMaxY + (gap_px * 2));
-                const finalPath = path.join(outDir, `${safeName}.tif`);
+                let corteNum = 1;
+                for (const simulation of canvases) {
+                    const canvasHeight = Math.round(simulation.localMaxY + (gap_px * 2));
+                    const suffix = canvases.length > 1 ? `_CORTE_${corteNum}` : ``;
+                    const finalPath = path.join(outDir, `${safeName}${suffix}.tif`);
 
-                // Procesar Rotaciones Físicas en Memoria antes de Componer
-                const processedItems = await Promise.all(simulation.placedLocally.map(async (pItem) => {
-                    let finalBuffer = pItem.input;
-                    if (pItem.rotated) {
-                        finalBuffer = await sharp(pItem.input).rotate(90, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-                    }
-                    return {
-                        input: finalBuffer,
-                        left: pItem.left,
-                        top: pItem.top
-                    };
-                }));
+                    // Procesar Rotaciones Físicas en Memoria antes de Componer
+                    const processedItems = await Promise.all(simulation.placedLocally.map(async (pItem) => {
+                        let finalBuffer = pItem.input;
+                        if (pItem.rotated) {
+                            finalBuffer = await sharp(pItem.input).rotate(90, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+                        }
+                        return {
+                            input: finalBuffer,
+                            left: pItem.left,
+                            top: pItem.top
+                        };
+                    }));
 
-                const baseBuffer = await sharp({
-                    create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
-                    limitInputPixels: false
-                }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
+                    const baseBuffer = await sharp({
+                        create: { width: maxW_px, height: canvasHeight, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
+                        limitInputPixels: false
+                    }).composite(processedItems).raw().toBuffer({ resolveWithObject: true });
 
-                let finalScale = 1.0;
-                const maxBytes = config.maxSizeMB * 1024 * 1024;
-                const maxPixels = maxBytes / 4;
-                const totalPixels = maxW_px * canvasHeight;
+                    let baseDpi = config.dpi || 300;
 
-                let baseDpi = config.dpi || 300;
-                let finalDpi = baseDpi;
-                let finalW = maxW_px;
-                let finalH = canvasHeight;
+                    console.log(`       [~] Generando TIF a resolución MÁXIMA de ${baseDpi} DPI...`);
 
-                const maxMBLabel = Math.round(maxBytes / (1024 * 1024));
+                    let sharpProcess = sharp(baseBuffer.data, { raw: baseBuffer.info });
 
-                if (totalPixels > maxPixels) {
-                    finalScale = Math.sqrt(maxPixels / totalPixels);
-                    finalW = Math.round(maxW_px * finalScale);
-                    finalH = Math.round(canvasHeight * finalScale);
-                    finalDpi = Math.round(baseDpi * finalScale);
+                    const tiffBuffer = await sharpProcess
+                        .withMetadata({ density: baseDpi })
+                        .tiff({ compression: 'lzw', squash: true })
+                        .toBuffer();
 
-                    const originalMB = (totalPixels * 4) / (1024 * 1024);
-                    if (originalMB > 450) {
-                        console.error(`       [ALERTA] La lona superaba los ${Math.round(originalMB)}MB. Reducirla a ${maxMBLabel}MB causará una DISMINUCIÓN SIGNIFICATIVA de calidad visual (Bajando a ${finalDpi} DPI).`);
-                    } else {
-                        console.log(`       [~] RAM Excede ${maxMBLabel}MB. Reduciendo píxeles y bajando a ${finalDpi} DPI para mantener medidas físicas intactas.`);
-                    }
-                } else {
-                    console.log(`       [~] Generando TIF a resolución real de ${finalDpi} DPI...`);
+                    fs.writeFileSync(finalPath, tiffBuffer);
+                    const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
+                    console.log(`      > [ÉXITO] Lona generada: ${safeName}${suffix}.tif (${mb} MB)`);
+                    corteNum++;
                 }
-
-                let sharpProcess = sharp(baseBuffer.data, { raw: baseBuffer.info });
-
-                if (finalScale < 1.0) {
-                    sharpProcess = sharpProcess.resize(finalW, finalH, { kernel: sharp.kernel.lanczos3, fastShrinkOnLoad: false });
-                }
-
-                const tiffBuffer = await sharpProcess
-                    .withMetadata({ density: finalDpi })
-                    .tiff({ compression: 'lzw', squash: true })
-                    .toBuffer();
-
-                fs.writeFileSync(finalPath, tiffBuffer);
-                const mb = (tiffBuffer.length / (1024 * 1024)).toFixed(2);
-                console.log(`      > [ÉXITO] Lona generada: ${safeName}.tif (${mb} MB)`);
 
                 let globalPct = Math.round(((processedFiles + (processedClients / validClients.length)) / psdFiles.length) * 100);
                 console.log(`##PROGRESS:${globalPct}`);
