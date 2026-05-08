@@ -67,10 +67,12 @@ function scanColorFromCanvas(node) {
 async function generateHeaderItem(clientNumberStr, orderNumberStr, colorCode) {
     const sourceDpi = config.sourceDpi || 72;
     const cmToPxSrc = (cm) => Math.round(cm * (sourceDpi / 2.54));
-    const gapSrc = cmToPxSrc(1.0);
+    const gapCm = config.gapCm ?? 1.0;
+    const gapSrc = cmToPxSrc(gapCm);
     const w = cmToPxSrc(config.maxWidthCm) - gapSrc * 2;
-    const h = cmToPxSrc(7.0); // 7.0cm de alto para texto de 4.5cm
-    const fontPx = cmToPxSrc(4.5); // 4.5cm de fuente en el resultado final impreso
+    const headerHeightCm = config.headerHeightCm || 7.0;
+    const h = cmToPxSrc(headerHeightCm);
+    const fontPx = cmToPxSrc(headerHeightCm * 0.65);
 
     const headerSvg = `
         <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
@@ -257,37 +259,37 @@ function packItems(items) {
         localMaxY = 0;
 
         if (headerItem) {
-            let res = packer.insert(Math.min(headerItem.width + gap_px * 2, maxW_px), headerItem.height + gap_px * 2, false);
+            let res = packer.insert(Math.min(headerItem.width + gap_px, maxW_px), headerItem.height + gap_px, false);
             if (res) {
-                placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
-                localMaxY = res.y + headerItem.height + gap_px * 2;
+                placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px / 2), top: Math.round(res.y + gap_px / 2) });
+                localMaxY = res.y + headerItem.height + gap_px;
             }
         }
     };
 
     if (headerItem) {
-        let res = packer.insert(Math.min(headerItem.width + gap_px * 2, maxW_px), headerItem.height + gap_px * 2, false);
+        let res = packer.insert(Math.min(headerItem.width + gap_px, maxW_px), headerItem.height + gap_px, false);
         if (res) {
-            placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
-            localMaxY = res.y + headerItem.height + gap_px * 2;
+            placedLocally.push({ input: headerItem.pixelData, rotated: false, left: Math.round(res.x + gap_px / 2), top: Math.round(res.y + gap_px / 2) });
+            localMaxY = res.y + headerItem.height + gap_px;
         }
     }
 
     for (const item of itemPool) {
         let canRotate = !item.isSvg;
-        let res = packer.insert(item.width + gap_px * 2, item.height + gap_px * 2, canRotate);
+        let res = packer.insert(item.width + gap_px, item.height + gap_px, canRotate);
 
         if (!res) {
             startNewCanvas();
-            res = packer.insert(item.width + gap_px * 2, item.height + gap_px * 2, canRotate);
+            res = packer.insert(item.width + gap_px, item.height + gap_px, canRotate);
         }
 
         if (res) {
             let actualW = res.rotated ? item.height : item.width;
             let actualH = res.rotated ? item.width : item.height;
-            placedLocally.push({ input: item.pixelData, rotated: res.rotated, left: Math.round(res.x + gap_px), top: Math.round(res.y + gap_px) });
-            if (res.y + actualH + gap_px * 2 > localMaxY) {
-                localMaxY = res.y + actualH + gap_px * 2;
+            placedLocally.push({ input: item.pixelData, rotated: res.rotated, left: Math.round(res.x + gap_px / 2), top: Math.round(res.y + gap_px / 2) });
+            if (res.y + actualH + gap_px > localMaxY) {
+                localMaxY = res.y + actualH + gap_px;
             }
         } else {
             console.log(`     [AVISO] Ítem ${item.name} es demasiado grande para caber en un canvas limpio. Se omitirá.`);
@@ -303,8 +305,8 @@ function packItems(items) {
 
 export async function run() {
     config = readConfig();
-    maxW_px = cmToPx(config.maxWidthCm);
-    gap_px = cmToPx(1.0);
+    maxW_px = cmToPx(config.maxWidthCm || 57);
+    gap_px = cmToPx(config.gapCm ?? 1);
 
     console.log(`>> Pipeline Separado (Independiente Tri-Nivel) Iniciado >>\n`);
 
