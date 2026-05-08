@@ -4,22 +4,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pipeline de Corte Industrial</title>
+    <title>Empaquetador ConAmorMarket</title>
     <link rel="stylesheet" href="style.css">
     <!-- Google Fonts inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 
 <body>
 
     <!-- ═══════════════════════════════════════════════════ -->
-    <!--  MODAL DE CONFIGURACIÓN (panel lateral)            -->
+    <!--  MODAL DE CONSOLA (panel lateral izquierdo)        -->
+    <!-- ═══════════════════════════════════════════════════ -->
+    <div class="console-overlay" id="console-overlay"></div>
+    <aside class="console-panel" id="console-panel">
+        <div class="console-header">
+            <h2>Terminal de Topología</h2>
+            <button class="icon-btn" id="close-console-btn" title="Cerrar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="console-body" id="console-output">
+        </div>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════════════ -->
+    <!--  MODAL DE CONFIGURACIÓN (panel lateral derecho)    -->
     <!-- ═══════════════════════════════════════════════════ -->
     <div class="settings-overlay" id="settings-overlay"></div>
     <aside class="settings-panel" id="settings-panel">
         <div class="settings-header">
             <h2>Configuración del Motor</h2>
-            <button class="close-settings-btn" id="close-settings-btn" title="Cerrar">✕</button>
+            <button class="icon-btn" id="close-settings-btn" title="Cerrar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
         </div>
 
         <div class="settings-body">
@@ -30,7 +55,7 @@
                 <div class="setting-row">
                     <label for="cfg-dpi">
                         DPI de salida
-                        <span class="setting-hint">Puntos por pulgada del TIF exportado. Estándar impresión: 300</span>
+                        <span class="setting-hint">Resolución del TIF exportado (Estándar: 300)</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-dpi" min="72" max="1200" step="1" />
@@ -40,8 +65,8 @@
 
                 <div class="setting-row">
                     <label for="cfg-source-dpi">
-                        DPI de origen (PSD)
-                        <span class="setting-hint">Resolución nativa de tus archivos Photoshop. Normalmente 72</span>
+                        DPI de origen
+                        <span class="setting-hint">Resolución nativa del PSD (Normalmente 72)</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-source-dpi" min="72" max="600" step="1" />
@@ -51,8 +76,8 @@
 
                 <div class="setting-row">
                     <label for="cfg-max-width">
-                        Ancho máximo de lona
-                        <span class="setting-hint">Ancho físico del rollo de tela del plotter</span>
+                        Ancho de lona
+                        <span class="setting-hint">Ancho físico del rollo del plotter</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-max-width" min="10" max="350" step="0.5" />
@@ -66,8 +91,8 @@
 
                 <div class="setting-row">
                     <label for="cfg-gap">
-                        Separación entre piezas
-                        <span class="setting-hint">Margen mínimo entre cada retazo de tela</span>
+                        Separación
+                        <span class="setting-hint">Margen entre cada retazo de tela</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-gap" min="0" max="10" step="0.1" />
@@ -78,7 +103,7 @@
                 <div class="setting-row">
                     <label for="cfg-header-height">
                         Alto de cabecera
-                        <span class="setting-hint">Altura de la franja de identificación del pedido</span>
+                        <span class="setting-hint">Franja de identificación del pedido</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-header-height" min="1" max="20" step="0.5" />
@@ -88,8 +113,8 @@
 
                 <div class="setting-row">
                     <label for="cfg-max-size">
-                        Tamaño máximo por TIF
-                        <span class="setting-hint">Límite en MB antes de cortar un nuevo TIF (Pipeline V3)</span>
+                        Tamaño máximo
+                        <span class="setting-hint">Límite por TIF generado</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-max-size" min="1" max="4096" step="1" />
@@ -99,9 +124,8 @@
 
                 <div class="setting-row">
                     <label for="cfg-downscale">
-                        Paso de reducción de escala
-                        <span class="setting-hint">Factor de reducción incremental cuando la RAM se satura
-                            (0.01–0.20)</span>
+                        Downscale ratio
+                        <span class="setting-hint">Reducción incremental por RAM llena</span>
                     </label>
                     <div class="setting-control">
                         <input type="number" id="cfg-downscale" min="0.01" max="0.20" step="0.01" />
@@ -113,9 +137,15 @@
         </div>
 
         <div class="settings-footer">
-            <button class="settings-reset-btn" id="settings-reset-btn" title="Restaurar por defecto">🔄</button>
-            <button class="settings-cancel-btn" id="settings-cancel-btn">Cancelar</button>
-            <button class="settings-save-btn" id="settings-save-btn">Guardar cambios</button>
+            <button class="icon-btn" id="settings-reset-btn" title="Restaurar por defecto">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                </svg>
+            </button>
+            <button class="secondary-btn flex-1" id="settings-cancel-btn">Cancelar</button>
+            <button class="primary-btn flex-2" id="settings-save-btn">Guardar cambios</button>
         </div>
     </aside>
 
@@ -125,53 +155,141 @@
     <div class="container">
 
         <header>
-            <h1>Empaquetador de Diseños</h1>
-            <p>Empaqueta diseños de clientes de manera eficiente y rápida</p>
+            <div class="logo">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line>
+                    <path
+                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                    </path>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+            </div>
+            <h1>Empaquetador ConAmorMarket</h1>
+            <p>Automatización de empaquetado de diseños y generación de archivos para producción</p>
         </header>
 
         <main>
             <div class="action-card">
                 <div class="card-content">
                     <div class="card-title-row">
-                        <h2>Configuración de Rutas</h2>
-                        <button class="settings-trigger-btn" id="open-settings-btn"
-                            title="Abrir configuración del motor">
-                            ⚙️ Ajustes del motor
-                        </button>
+                        <h2>Configuración de Proceso</h2>
+                        <div class="header-actions" style="display: flex; gap: 0.5rem;">
+                            <button class="settings-trigger-btn" id="open-console-btn"
+                                title="Abrir terminal de registros">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <polyline points="4 17 10 11 4 5"></polyline>
+                                    <line x1="12" y1="19" x2="20" y2="19"></line>
+                                </svg>
+                                <span>Registro</span>
+                            </button>
+                            <button class="settings-trigger-btn" id="open-settings-btn"
+                                title="Abrir configuración del motor">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                    <path
+                                        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                                    </path>
+                                </svg>
+                                <span>Ajustes</span>
+                            </button>
+                        </div>
                     </div>
-                    <p>Elige tu archivo original o la carpeta entera de trabajo, y la ubicación de destino.</p>
+
+                    <div class="pipeline-selector-wrapper mb-4">
+                        <div class="segmented-control" style="margin-bottom: 0.5rem;">
+                        <input type="radio" name="pipeline-type" id="pipe-unificado" value="unificado" checked>
+                        <label for="pipe-unificado" class="segment" title="Procesa todos los pedidos en un solo archivo final">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+                            <span>Unificado</span>
+                        </label>
+
+                        <input type="radio" name="pipeline-type" id="pipe-separado" value="separado">
+                        <label for="pipe-separado" class="segment" title="Procesa y separa los diseños en archivos individuales">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+                            <span>Separado</span>
+                        </label>
+
+                        <input type="radio" name="pipeline-type" id="pipe-pormayor" value="pormayor">
+                        <label for="pipe-pormayor" class="segment" title="Procesa y duplica diseños al por mayor en archivos separados">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h.01"/><path d="M17 7h.01"/><path d="M7 17h.01"/><path d="M17 17h.01"/></svg>
+                            <span>Por Mayor</span>
+                        </label>
+                        </div>
+                        <p id="pipeline-desc" class="field-desc" style="margin-top: 0; font-size: 0.8rem; text-align: center;">
+                            Fuerza todos los pedidos en una sola lona gigante (reduce DPI automáticamente si excede la RAM máxima).
+                        </p>
+                    </div>
 
                     <div class="path-selector">
-                        <label>Origen de los Diseños:</label>
+                        <label>Origen de los Diseños</label>
+                        <p class="field-desc">Selecciona la carpeta o los archivos PSD/PSB que deseas procesar y
+                            empaquetar.</p>
                         <div class="input-group">
                             <input type="text" id="input-path-display" readonly
                                 placeholder="Selecciona archivos o una carpeta..." />
-                            <button id="select-input-dir-btn" class="secondary-btn"
-                                title="Elige una carpeta — procesará todos los PSB/PSD que contenga">📁 Carpeta</button>
-                            <button id="select-input-files-btn" class="secondary-btn"
-                                title="Elige uno o varios archivos específicos (Ctrl+clic para seleccionar múltiples)">📄
-                                Archivo(s)</button>
+                            <div class="button-group">
+                                <button id="select-input-dir-btn" class="secondary-btn"
+                                    title="Procesar carpeta completa">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path
+                                            d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-1.22-1.8A2 2 0 0 0 8.53 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z">
+                                        </path>
+                                    </svg>
+                                    <span>Carpeta</span>
+                                </button>
+                                <button id="select-input-files-btn" class="secondary-btn"
+                                    title="Procesar archivos específicos">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z">
+                                        </path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                    </svg>
+                                    <span>Archivo</span>
+                                </button>
+                            </div>
                         </div>
-                        <small id="input-hint" style="color:#64748b; font-size:0.75rem; margin-top:4px; display:block">
-                            Sin configurar — selecciona una carpeta o archivos
-                        </small>
+                        <small id="input-hint" class="hint-text">Sin configurar — selecciona una carpeta o
+                            archivos</small>
                     </div>
 
-                    <div class="path-selector">
-                        <label>Carpeta de Destino (TIFs):</label>
+                    <div class="path-selector mt-3">
+                        <label>Carpeta de Destino (TIFs)</label>
+                        <p class="field-desc">Elige la carpeta donde se guardarán los archivos finales generados en
+                            formato TIF listos para producción.</p>
                         <div class="input-group">
                             <input type="text" id="output-path-display" readonly
                                 placeholder="Selecciona carpeta de salida..." />
-                            <button id="select-output-btn" class="secondary-btn">Examinar...</button>
+                            <button id="select-output-btn" class="secondary-btn single-btn">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                                <span>Examinar</span>
+                            </button>
                         </div>
-                        <small style="color:#64748b; font-size:0.75rem; margin-top:4px; display:block">
-                            Carpeta de destino de los archivos TIF
-                        </small>
                     </div>
 
-                    <button id="run-btn" class="primary-btn mt-4">INICIAR ALGORITMO</button>
+                    <button id="run-btn" class="primary-btn mt-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <span>INICIAR MOTOR</span>
+                    </button>
                     <div class="status-indicator" id="status-indicator">
-                        <span class="pulse"></span> Listo para procesar...
+                        <span class="pulse"></span> Listo para procesar
                     </div>
                 </div>
             </div>
@@ -183,13 +301,7 @@
                 <span class="progress-text" id="progress-text">0%</span>
             </div>
 
-            <div class="console-wrapper">
-                <div class="console-header">
-                    <span>Registro de Actividad</span>
-                </div>
-                <div class="console-body" id="console-output">
-                </div>
-            </div>
+
         </main>
 
     </div>

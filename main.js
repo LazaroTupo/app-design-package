@@ -23,8 +23,8 @@ let mainWindow;
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1000,
-        height: 750,
-        title: "Motor Empaquetador Industrial",
+        height: 880,
+        title: "Empaquetador",
         backgroundColor: '#0f172a', // Tailwind slate-900 oscuro
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -37,18 +37,18 @@ function createWindow() {
     const originalLog = console.log;
     const originalError = console.error;
 
-    console.log = function(...args) {
+    console.log = function (...args) {
         if (mainWindow) mainWindow.webContents.send('console-msg', args.join(' '));
         originalLog.apply(console, args);
     };
 
-    console.error = function(...args) {
+    console.error = function (...args) {
         if (mainWindow) mainWindow.webContents.send('console-error', args.join(' '));
         originalError.apply(console, args);
     };
 
     mainWindow.loadFile(path.join(__dirname, 'gui', 'index.html'));
-    
+
     // Quitar la barra de menús habitual de windows
     mainWindow.setMenuBarVisibility(false);
 }
@@ -64,8 +64,8 @@ function ensureConfigExists() {
         try {
             const fallback = fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8');
             fs.writeFileSync(userPath, fallback);
-        } catch(e) {
-            fs.writeFileSync(userPath, JSON.stringify({ inputFolder: '', outputFolder: '', dpi: 300, sourceDpi: 72, maxWidthCm: 57, gapCm: 1, maxSizeMB: 270, inputFiles: [], headerHeightCm: 5, downscaleStep: 0.05 }, null, 2));
+        } catch (e) {
+            fs.writeFileSync(userPath, JSON.stringify({ inputFolder: '', outputFolder: '', dpi: 300, sourceDpi: 72, maxWidthCm: 57, gapCm: 1, maxSizeMB: 270, inputFiles: [], headerHeightCm: 5, downscaleStep: 0.05, pipelineType: 'unificado' }, null, 2));
         }
     }
 }
@@ -108,7 +108,7 @@ ipcMain.handle('run-pipeline', async () => {
 ipcMain.handle('get-config', () => {
     try {
         return JSON.parse(fs.readFileSync(getUserConfigPath(), 'utf8'));
-    } catch(e) {
+    } catch (e) {
         return { inputFolder: '', outputFolder: '' };
     }
 });
@@ -118,7 +118,7 @@ ipcMain.handle('select-input-dir', async () => {
     const configPath = getUserConfigPath();
     let cfg = { inputFolder: '' };
     if (fs.existsSync(configPath)) {
-        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) { }
     }
 
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
@@ -140,7 +140,7 @@ ipcMain.handle('select-input-files', async () => {
     const configPath = getUserConfigPath();
     let cfg = { inputFolder: '' };
     if (fs.existsSync(configPath)) {
-        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) { }
     }
 
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
@@ -166,7 +166,7 @@ ipcMain.handle('select-output', async () => {
     const configPath = getUserConfigPath();
     let cfg = { outputFolder: '' };
     if (fs.existsSync(configPath)) {
-        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+        try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) { }
     }
 
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
@@ -175,11 +175,11 @@ ipcMain.handle('select-output', async () => {
         properties: ['openDirectory']
     });
     if (canceled || filePaths.length === 0) return null;
-    
+
     // Guardar automáticamente
     cfg.outputFolder = filePaths[0];
     fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2));
-    
+
     return filePaths[0];
 });
 
@@ -187,10 +187,10 @@ ipcMain.handle('select-output', async () => {
 ipcMain.handle('save-config', (_, updates) => {
     const configPath = getUserConfigPath();
     let cfg = {};
-    try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch(e){}
+    try { cfg = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) { }
 
     // Mergear solo los campos que vienen del panel (no tocar rutas)
-    const allowed = ['dpi', 'sourceDpi', 'maxWidthCm', 'gapCm', 'maxSizeMB', 'headerHeightCm', 'downscaleStep'];
+    const allowed = ['dpi', 'sourceDpi', 'maxWidthCm', 'gapCm', 'maxSizeMB', 'headerHeightCm', 'downscaleStep', 'pipelineType'];
     for (const key of allowed) {
         if (updates[key] !== undefined) cfg[key] = updates[key];
     }

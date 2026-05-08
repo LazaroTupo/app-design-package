@@ -1,21 +1,29 @@
 import { fork } from 'child_process';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { getConfigPath } from './config-path.js';
-
-// ══════════════════════════════════════════════════════════════════════════════
-// ⚙️ CAMBIA ESTE NOMBRE PARA USAR EL OTRO ALGORITMO ('pipeline_separado.js' o 'pipeline_unificado.js')
-const TARGET_PIPELINE = 'pipeline_unificado.js';
-// ══════════════════════════════════════════════════════════════════════════════
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function executePipeline() {
     return new Promise((resolve, reject) => {
-        console.log(`=== INICIANDO ADAPTADOR DE EJECUCIÓN (${TARGET_PIPELINE}) ===`);
+        const configPath = getConfigPath();
+        let config = {};
+        try {
+            config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        } catch (e) {
+            console.error("Error leyendo config en adaptador", e);
+        }
+
+        let targetPipeline = 'empaquetado_unificado.js';
+        if (config.pipelineType === 'separado') targetPipeline = 'empaquetado_separado.js';
+        if (config.pipelineType === 'pormayor') targetPipeline = 'empaquetado_por_mayor.js';
+
+        console.log(`=== INICIANDO ADAPTADOR DE EJECUCIÓN (${targetPipeline}) ===`);
         
-        const pipelinePath = path.join(__dirname, TARGET_PIPELINE);
+        const pipelinePath = path.join(__dirname, targetPipeline);
         const child = fork(pipelinePath, [], {
             execArgv: ['--max-old-space-size=6144'],
             silent: true, // Permite interceptar stdout/stderr

@@ -9,6 +9,27 @@ const selectInputFilesBtn = document.getElementById('select-input-files-btn');
 const selectOutputBtn = document.getElementById('select-output-btn');
 const inputHint = document.getElementById('input-hint');
 
+// Pipeline Segmented Control
+const pipeUnificado = document.getElementById('pipe-unificado');
+const pipeSeparado = document.getElementById('pipe-separado');
+const pipePormayor = document.getElementById('pipe-pormayor');
+const pipelineDesc = document.getElementById('pipeline-desc');
+
+const descriptions = {
+    'unificado': 'Fuerza todos los pedidos en una sola lona gigante (reduce DPI automáticamente si excede la RAM máxima).',
+    'separado': 'Separa los diseños en diferentes lienzos cuando superan el límite, conservando siempre el DPI máximo.',
+    'pormayor': 'Duplica las cantidades indicadas y las separa en múltiples archivos para procesar grandes volúmenes sin perder calidad.'
+};
+
+[pipeUnificado, pipeSeparado, pipePormayor].forEach(radio => {
+    radio.addEventListener('change', (e) => {
+        if(e.target.checked) {
+            window.electronAPI.saveConfig({ pipelineType: e.target.value });
+            pipelineDesc.textContent = descriptions[e.target.value];
+        }
+    });
+});
+
 // Cargar config actual al abrir
 window.electronAPI.getConfig().then(cfg => {
     if (cfg.inputFiles && cfg.inputFiles.length > 0) {
@@ -26,6 +47,17 @@ window.electronAPI.getConfig().then(cfg => {
             : 'Sin configurar — selecciona una carpeta o archivos';
     }
     outputPathDisplay.value = cfg.outputFolder || '';
+
+    if (cfg.pipelineType === 'separado') {
+        pipeSeparado.checked = true;
+        pipelineDesc.textContent = descriptions['separado'];
+    } else if (cfg.pipelineType === 'pormayor') {
+        pipePormayor.checked = true;
+        pipelineDesc.textContent = descriptions['pormayor'];
+    } else {
+        pipeUnificado.checked = true;
+        pipelineDesc.textContent = descriptions['unificado'];
+    }
 });
 
 // Botón Carpeta: abre carpeta, procesa todos los PSB/PSD dentro
@@ -83,7 +115,13 @@ window.electronAPI.onConsoleError((msg) => {
 
 runBtn.addEventListener('click', async () => {
     runBtn.disabled = true;
+    pipeUnificado.disabled = true;
+    pipeSeparado.disabled = true;
+    pipePormayor.disabled = true;
     runBtn.innerText = 'PROCESANDO...';
+    
+    // Abrir consola automáticamente
+    openConsole();
     
     statusIndicator.className = 'status-indicator running';
     statusIndicator.innerHTML = '<span class="pulse"></span> Interconectando hilos...';
@@ -115,12 +153,37 @@ runBtn.addEventListener('click', async () => {
     } finally {
         setTimeout(() => {
             runBtn.disabled = false;
+            pipeUnificado.disabled = false;
+            pipeSeparado.disabled = false;
+            pipePormayor.disabled = false;
             if (statusIndicator.className.includes('success') || statusIndicator.className.includes('error')) {
                 runBtn.innerText = 'INICIAR NUEVO ALGORITMO';
             }
         }, 3000);
     }
 });
+
+// ═══════════════════════════════════════════════════════
+//  PANEL DE CONSOLA (IZQUIERDA)
+// ═══════════════════════════════════════════════════════
+const consolePanel   = document.getElementById('console-panel');
+const consoleOverlay = document.getElementById('console-overlay');
+const openConsoleBtn = document.getElementById('open-console-btn');
+const closeConsoleBtn = document.getElementById('close-console-btn');
+
+function openConsole() {
+    consolePanel.classList.add('active');
+    consoleOverlay.classList.add('active');
+}
+
+function closeConsole() {
+    consolePanel.classList.remove('active');
+    consoleOverlay.classList.remove('active');
+}
+
+openConsoleBtn.addEventListener('click', openConsole);
+closeConsoleBtn.addEventListener('click', closeConsole);
+consoleOverlay.addEventListener('click', closeConsole);
 
 // ═══════════════════════════════════════════════════════
 //  PANEL DE CONFIGURACIÓN
@@ -190,25 +253,50 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && settingsPanel.classList.contains('active')) closeSettings();
 });
 
+/** Asegura que el valor esté dentro de los límites */
+function clamp(val, min, max) {
+    return Math.min(Math.max(val, min), max);
+}
+
 /** Guarda los valores del panel al config */
 settingsSaveBtn.addEventListener('click', async () => {
-    const updates = {
-        dpi:            Number(cfgFields.dpi.value),
-        sourceDpi:      Number(cfgFields.sourceDpi.value),
-        maxWidthCm:     Number(cfgFields.maxWidthCm.value),
-        gapCm:          Number(cfgFields.gapCm.value),
-        headerHeightCm: Number(cfgFields.headerHeightCm.value),
-        maxSizeMB:      Number(cfgFields.maxSizeBytes.value),     // guardamos directo en MB
-        downscaleStep:  Number(cfgFields.downscaleStep.value)
+    // Definimos los límites rígidos para proteger el motor
+    const limits = {
+        dpi:            { min: 72, max: 1200 },
+        sourceDpi:      { min: 72, max: 600 },
+        maxWidthCm:     { min: 10, max: 350 },
+        gapCm:          { min: 0, max: 10 },
+        headerHeightCm: { min: 1, max: 20 },
+        maxSizeMB:      { min: 10, max: 4096 }, // Min 10MB para evitar bucles infinitos
+        downscaleStep:  { min: 0.01, max: 0.20 }
     };
+
+    const updates = {
+        dpi:            clamp(Number(cfgFields.dpi.value), limits.dpi.min, limits.dpi.max),
+        sourceDpi:      clamp(Number(cfgFields.sourceDpi.value), limits.sourceDpi.min, limits.sourceDpi.max),
+        maxWidthCm:     clamp(Number(cfgFields.maxWidthCm.value), limits.maxWidthCm.min, limits.maxWidthCm.max),
+        gapCm:          clamp(Number(cfgFields.gapCm.value), limits.gapCm.min, limits.gapCm.max),
+        headerHeightCm: clamp(Number(cfgFields.headerHeightCm.value), limits.headerHeightCm.min, limits.headerHeightCm.max),
+        maxSizeMB:      clamp(Number(cfgFields.maxSizeBytes.value), limits.maxSizeMB.min, limits.maxSizeMB.max),
+        downscaleStep:  clamp(Number(cfgFields.downscaleStep.value), limits.downscaleStep.min, limits.downscaleStep.max)
+    };
+
+    // Actualizamos los campos visualmente si el usuario excedió los límites
+    cfgFields.dpi.value            = updates.dpi;
+    cfgFields.sourceDpi.value      = updates.sourceDpi;
+    cfgFields.maxWidthCm.value     = updates.maxWidthCm;
+    cfgFields.gapCm.value          = updates.gapCm;
+    cfgFields.headerHeightCm.value = updates.headerHeightCm;
+    cfgFields.maxSizeBytes.value   = updates.maxSizeMB;
+    cfgFields.downscaleStep.value  = updates.downscaleStep;
 
     await window.electronAPI.saveConfig(updates);
 
     // Feedback visual de guardado exitoso
-    settingsSaveBtn.textContent = '✅ Guardado';
+    settingsSaveBtn.textContent = 'Guardado';
     settingsSaveBtn.classList.add('saved');
     setTimeout(() => {
-        settingsSaveBtn.textContent = '💾 Guardar cambios';
+        settingsSaveBtn.textContent = 'Guardar cambios';
         settingsSaveBtn.classList.remove('saved');
         closeSettings();
     }, 1200);
